@@ -116,3 +116,4 @@ dialog.wide{width:min(1180px,calc(100vw - 24px))}dialog::backdrop{background:rgb
 .huge{padding:.2em .22em 0}
 @media(max-width:1000px){.play .stage{position:relative;top:0}}
 @media(max-width:600px){.you{bottom:-4%;font-size:13px}.top{gap:6px 12px}.play .top h1{flex:1 0 auto}.tools{flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px}.tools button{flex:none}.tools .hide{order:-1}.stage{margin-top:-12px}}
+.team .why{margin-top:8px;font-size:14px;line-height:1.35;font-weight:700}

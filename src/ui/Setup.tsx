@@ -90,7 +90,7 @@ export function Setup({ onStart }: { onStart: (s: Saved) => void }) {
                     {ROLES[r].max === 1
                       ? <button type="button" aria-pressed={!!c} disabled={!c && !!no} aria-label={`${c ? 'Remove' : 'Add'} ${ROLES[r].name}`} onClick={() => setDeck(r, c ? -1 : 1)}>{c ? 'In the game' : 'Add'}</button>
                       : <div className="stepper"><button type="button" aria-label={`Fewer: ${ROLES[r].name}`} disabled={!c} onClick={() => setDeck(r, -1)}>−</button><strong>{c}</strong><button type="button" aria-label={`More: ${ROLES[r].name}`} disabled={!!no} onClick={() => setDeck(r, 1)}>+</button></div>}
-                    {full && !(c && ROLES[r].max === 1) && <small>{no}</small>}
+                    {full && !(c && ROLES[r].max === 1) && <p className="why">{no}</p>}
                   </div>
                 </li>); })}
             </ul></section>
