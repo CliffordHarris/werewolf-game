@@ -16,7 +16,8 @@ npm run build    # production build in dist/, works offline once opened
 - `src/engine/` holds the rules, with no screen code. `game.ts` runs a game from a list of actions, so undo is just replaying one fewer.
 - `src/engine/script.ts` holds everything the narrator reads aloud.
 - `src/art/characters.ts` draws all 26 characters in code.
-- `src/ui/` holds the screens. Games and saved villages stay in this browser only.
+- `src/ui/` holds the screens. The game in progress and saved villages are in localStorage; finished games are in IndexedDB. Both stay in this browser.
+- `src/engine/history.ts` turns finished games into records, replays, stats and backup files. Backup files are checked field by field, because they can come from anyone.
 
 ## Rules choices
 
