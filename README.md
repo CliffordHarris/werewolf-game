@@ -28,4 +28,10 @@ Based on an online text of the Ultimate Werewolf: Ultimate Edition rulebook. Whe
 - A Lover who is away with the Old Hag dies of grief the next dawn.
 - When werewolves equal everyone else, the narrator decides whether to call it.
 
+## Setup limits
+
+- The pack (Werewolves, Wolf Cub and Lone Wolf together) is at most a third of the players.
+- Roles never outnumber seats. At a full table a new role replaces a villager.
+- Blank or repeated player names must be fixed before the game starts.
+
 This is an unofficial fan-made helper with original art. It is not affiliated with Bézier Games.

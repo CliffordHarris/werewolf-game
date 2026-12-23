@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { LOOKS } from '../art/characters';
-import { ROLES, ROLE_IDS, type RoleId } from '../engine/roles';
+import { PACK, ROLES, ROLE_IDS, type RoleId } from '../engine/roles';
 import type { Deck, Options, Seat } from '../engine/game';
-import { PRESETS, balance, deckSize, preset, warnings, type Preset } from '../engine/setup';
+import { PRESETS, addBlocked, addRole, balance, deckSize, nameWarnings, preset, warnings, type Preset } from '../engine/setup';
 import { Character, Stage, type SeatView } from './Stage';
 import { RoleBook, signed } from './RoleBook';
 import { Dialog } from './Dialog';
@@ -20,19 +20,19 @@ export function Setup({ onStart }: { onStart: (s: Saved) => void }) {
   const [edit, setEdit] = useState<string | null>(null);
   const [book, setBook] = useState(false);
   const [name, setName] = useState('');
-  const n = s.seats.length, warn = warnings(s.deck, n), stop = warn.some(w => w.stop), b = balance(s.deck);
+  const n = s.seats.length, warn = warnings(s.deck, n), stop = warn.some(w => w.stop), names = nameWarnings(s.seats), b = balance(s.deck);
 
   const setSeats = (seats: Seat[]) => set(o => ({ ...o, seats, deck: o.preset && seats.length >= 5 ? preset(o.preset, seats.length) : o.deck }));
-  const setDeck = (r: RoleId, d: number) => set(o => ({ ...o, preset: null, deck: { ...o.deck, [r]: Math.max(0, Math.min(ROLES[r].max, (o.deck[r] ?? 0) + d)) } }));
+  const setDeck = (r: RoleId, d: number) => set(o => ({ ...o, preset: null, deck: d > 0 ? addRole(o.deck, r, o.seats.length) : { ...o.deck, [r]: Math.max(0, (o.deck[r] ?? 0) - 1) } }));
   const opt = <T extends keyof Options>(k: T, v: Options[T]) => set(o => ({ ...o, options: { ...o.options, [k]: v } }));
   const add = (e: FormEvent) => {
     e.preventDefault();
     const names = name.split(/[,\n]/).map(x => x.trim().slice(0, 14)).filter(Boolean);
     if (!names.length) return;
     // Typed names replace the leftover "Player 3" placeholders first.
-    const seats = [...s.seats];
-    names.forEach(x => { const i = seats.findIndex(p => /^Player \d+$/.test(p.name)); if (i >= 0) seats[i] = { ...seats[i], name: x }; else if (seats.length < MAX) seats.push(makeSeat(seats.length, x)); });
-    setSeats(seats); setName('');
+    const seats = [...s.seats], over: string[] = [];
+    names.forEach(x => { const i = seats.findIndex(p => /^Player \d+$/.test(p.name)); if (i >= 0) seats[i] = { ...seats[i], name: x }; else if (seats.length < MAX) seats.push(makeSeat(seats.length, x)); else over.push(x); });
+    setSeats(seats); setName(over.join(', '));
   };
   const count = (d: number) => setSeats(d > 0 ? [...s.seats, makeSeat(n)] : s.seats.slice(0, -1));
   const moveSeat = (id: string, to: number) => { const seats = s.seats.filter(x => x.id !== id); seats.splice(to, 0, s.seats.find(x => x.id === id)!); set(o => ({ ...o, seats })); };
@@ -63,6 +63,8 @@ export function Setup({ onStart }: { onStart: (s: Saved) => void }) {
             <p>Drag the characters until they match the room. Tap one to change the name or color.</p>
             <div className="stepper"><button type="button" aria-label="Remove a player" disabled={n <= 5} onClick={() => count(-1)}>−</button><strong>{n} players</strong><button type="button" aria-label="Add a player" disabled={n >= MAX} onClick={() => count(1)}>+</button></div>
             <form onSubmit={add}><label htmlFor="add">Add names, separated by commas</label><div className="line"><input id="add" value={name} onChange={e => setName(e.target.value)} placeholder="Ana, Ben, Cy" autoComplete="off" /><button>Add</button></div></form>
+            {n >= MAX && <p className="note">{MAX} players is the most.</p>}
+            {names.map(w => <p key={w.text} className="note stop">{w.text}</p>)}
             <Pick label="Table shape" value={s.layout} options={[['oval', 'Oval'], ['round', 'Round'], ['long', 'Long table']] as [Layout, string][]} onChange={layout => set(o => ({ ...o, layout }))} />
             <button type="button" className="go" onClick={() => turn(1)}>Choose roles</button>
           </section>
@@ -75,18 +77,20 @@ export function Setup({ onStart }: { onStart: (s: Saved) => void }) {
           <section className="card bar">
             <div className="presets">{(Object.keys(PRESETS) as Preset[]).map(k => <button key={k} type="button" className={s.preset === k ? 'now' : ''} aria-pressed={s.preset === k} onClick={() => set(o => ({ ...o, preset: k, deck: preset(k, n) }))}><strong>{PRESETS[k].name}</strong><small>{PRESETS[k].about}</small></button>)}</div>
             <div className="sum"><p><strong>{deckSize(s.deck)} of {n}</strong> roles</p><Balance value={b} /></div>
-            <div className="warn" aria-live="polite">{warn.length ? warn.map(w => <p key={w.text} className={w.stop ? 'stop' : ''}>{w.text}</p>) : <p className="ok">Every seat has a role. Ready to play.</p>}</div>
+            <div className="warn" aria-live="polite">{warn.length ? warn.map(w => <p key={w.text} className={w.stop ? 'stop' : ''}>{w.text}</p>) : <p className="ok">Every seat has a role. Ready to play.</p>}
+              {deckSize(s.deck) >= n && !s.deck.villager && <p>To add another role, remove one first.</p>}</div>
             <button type="button" className="go" disabled={stop} onClick={() => turn(2)}>Choose rules</button>
           </section>
           {([['village', 'Village'], ['wolves', 'Werewolves'], ['other', 'Out for themselves']] as const).map(([team, title]) => (
             <section key={team} className="team"><h2>{title}</h2><ul>
-              {ROLE_IDS.filter(r => ROLES[r].team === team).map(r => { const c = s.deck[r] ?? 0; return (
+              {ROLE_IDS.filter(r => ROLES[r].team === team).map(r => { const c = s.deck[r] ?? 0, no = addBlocked(s.deck, r, n), full = PACK.includes(r) && c < ROLES[r].max && !!no; return (
                 <li key={r} className={c ? 'in' : ''} style={{ background: c ? LOOKS[r].bg : undefined }}>
                   <Character role={r} />
                   <div><h3>{ROLES[r].name} {signed(ROLES[r].value)}</h3><p>{ROLES[r].ability}</p>
                     {ROLES[r].max === 1
-                      ? <button type="button" aria-pressed={!!c} aria-label={`${c ? 'Remove' : 'Add'} ${ROLES[r].name}`} onClick={() => setDeck(r, c ? -1 : 1)}>{c ? 'In the game' : 'Add'}</button>
-                      : <div className="stepper"><button type="button" aria-label={`Fewer: ${ROLES[r].name}`} disabled={!c} onClick={() => setDeck(r, -1)}>−</button><strong>{c}</strong><button type="button" aria-label={`More: ${ROLES[r].name}`} disabled={c >= ROLES[r].max} onClick={() => setDeck(r, 1)}>+</button></div>}
+                      ? <button type="button" aria-pressed={!!c} disabled={!c && !!no} aria-label={`${c ? 'Remove' : 'Add'} ${ROLES[r].name}`} onClick={() => setDeck(r, c ? -1 : 1)}>{c ? 'In the game' : 'Add'}</button>
+                      : <div className="stepper"><button type="button" aria-label={`Fewer: ${ROLES[r].name}`} disabled={!c} onClick={() => setDeck(r, -1)}>−</button><strong>{c}</strong><button type="button" aria-label={`More: ${ROLES[r].name}`} disabled={!!no} onClick={() => setDeck(r, 1)}>+</button></div>}
+                    {full && !(c && ROLES[r].max === 1) && <small>{no}</small>}
                   </div>
                 </li>); })}
             </ul></section>
@@ -116,7 +120,8 @@ export function Setup({ onStart }: { onStart: (s: Saved) => void }) {
                 <div key={k}><span>{l}</span><div className="stepper"><button type="button" aria-label={`Less time: ${l}`} disabled={s.options[k] <= lo} onClick={() => opt(k, s.options[k] - by)}>−</button><strong>{clock(s.options[k])}</strong><button type="button" aria-label={`More time: ${l}`} disabled={s.options[k] >= hi} onClick={() => opt(k, s.options[k] + by)}>+</button></div></div>))}
             </div>
             {stop && <p className="note stop">{warn.find(w => w.stop)!.text} Fix this under Roles.</p>}
-            <button type="button" className="go" disabled={stop || overdealt} onClick={start}>Begin night one</button>
+            {names.map(w => <p key={w.text} className="note stop">{w.text}</p>)}
+            <button type="button" className="go" disabled={stop || overdealt || names.some(w => w.stop)} onClick={start}>Begin night one</button>
           </section>
         </main>
       )}
