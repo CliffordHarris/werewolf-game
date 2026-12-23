@@ -12,7 +12,7 @@ import type { Layout } from './store';
 
 interface Props { game: Game; moves: number; layout: Layout; act: (a: Action) => string | null; undo: () => void; quit: () => void }
 type Part = 'target' | 'by' | 'second';
-const PARTS: Part[] = ['target', 'by', 'second'];
+const PARTS: Part[] = ['by', 'target', 'second'];
 
 export function Play({ game: g, moves, layout, act, undo, quit }: Props) {
   const s = step(g);
@@ -62,7 +62,7 @@ export function Play({ game: g, moves, layout, act, undo, quit }: Props) {
     if (g.phase !== 'day') return null;
     if (g.accused) { const p = byId(g, id), f = forcedVote(p); return !voters(g).includes(p) ? `${p.name} can’t vote today.` : f === null ? null : `${p.name} is the ${ROLES[p.role!].name} and must always vote to ${f ? 'execute' : 'spare'}.`; }
     if (o.vote === 'pointing') return accuseBlocked(g, id, 'target');
-    return part ? accuseBlocked(g, id, part, { target: picked[0], by: picked[1] }) : null;
+    return part ? accuseBlocked(g, id, part, { by: picked[0], target: picked[1] }) : null;
   };
 
   const choosing = !!hunter || s?.kind === 'pick' || s?.kind === 'identify' || (s?.kind === 'witch' && !g.poisonUsed) || g.phase === 'day';
@@ -92,7 +92,7 @@ export function Play({ game: g, moves, layout, act, undo, quit }: Props) {
     const t = g.tonight, out: Mark[] = [], p = byId(g, id);
     if (g.accused) out.push(forcedVote(p) ?? picked.includes(id) ? 'yes' : 'no');
     if (g.accused && !voters(g).includes(p)) out.pop();
-    if (g.accused?.target === id || (g.phase === 'day' && !g.accused && picked[0] === id)) out.push('accused');
+    if (g.accused?.target === id || (g.phase === 'day' && !g.accused && o.vote === 'thumbs' && picked[1] === id)) out.push('accused');
     if (g.phase === 'night' && t.victims.includes(id) && t.turned !== id) out.push('victim');
     if (g.phase === 'night' && t.protect === id) out.push('shield');
     if (t.heal === id && g.phase === 'night') out.push('heal');
@@ -175,13 +175,13 @@ export function Play({ game: g, moves, layout, act, undo, quit }: Props) {
       <Clock timer={timer} total={o.dayTime} done="The sun is setting. Time to decide." big />
       {(g.silenced || g.exiled) && <p className="note">{[g.silenced && `${nm(g.silenced)} may not speak.`, g.exiled && `${nm(g.exiled)} is away and can’t vote or be chosen.`].filter(Boolean).join(' ')}</p>}
       {point ? <><Say>One, two, three, point!</Say><p className="note">Tap a player once for every finger pointing at them. {total} of {max} counted.{voters(g).some(p => p.role === 'mayor') ? ' Count the Mayor’s finger twice.' : ''}</p></>
-        : <ol className="accuse">{([['target', 'Accused'], ['by', 'Accused by'], ['second', 'Seconded by']] as const).map(([k, l], i) => <li key={k} className={picked.length === i ? 'now' : ''}><span>{l}</span><strong>{picked[i] ? nm(picked[i]) : picked.length === i ? 'Tap a player' : '…'}</strong></li>)}</ol>}
+        : <ol className="accuse">{[['', 'Tap whoever is accusing'], ['accuses', 'tap the accused'], ['seconded by', 'tap who agrees']].map(([l, ask], i) => <li key={ask} className={picked.length === i ? 'now' : ''}>{l && <span>{l}</span>}<strong>{picked[i] ? nm(picked[i]) : picked.length === i ? ask : '…'}</strong></li>)}</ol>}
       {msg && <Broken msg={msg} go={go} />}
       <div className="btns">
         {!picked.length && !total && <button type="button" onClick={() => go({ t: 'sleep' })}>Nobody today, night falls</button>}
         {point && !!total && <button type="button" onClick={() => setCounts({})}>Recount</button>}
         {point ? <button type="button" className="go" disabled={!total} onClick={() => go({ t: 'point', tally: counts })}>Execute the top choice</button>
-          : <button type="button" className="go" disabled={picked.length < 3} onClick={() => go({ t: 'accuse', target: picked[0], by: picked[1], second: picked[2] })}>Begin the trial</button>}
+          : <button type="button" className="go" disabled={picked.length < 3} onClick={() => go({ t: 'accuse', by: picked[0], target: picked[1], second: picked[2] })}>Begin the trial</button>}
       </div>
     </>;
   }
