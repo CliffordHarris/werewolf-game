@@ -112,7 +112,7 @@ dialog.wide{width:min(1180px,calc(100vw - 24px))}dialog::backdrop{background:rgb
 
 /* The village stays in view beside a long card */
 .play .stage{align-self:start;position:sticky;top:12px}
-.cover h1{padding:.12em .5em .02em;border:5px solid var(--ink);border-radius:28px;background:#fff;color:var(--ink)}
+.cover h1{padding:.12em .5em .16em;border:5px solid var(--ink);border-radius:28px;background:#fff;color:var(--ink)}
 .huge{padding:.2em .22em 0}
 @media(max-width:1000px){.play .stage{position:relative;top:0}}
 @media(max-width:600px){.you{bottom:-4%;font-size:13px}.top{gap:6px 12px}.play .top h1{flex:1 0 auto}.tools{flex:1 0 100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:3px}.tools button{flex:none}.tools .hide{order:-1}.stage{margin-top:-12px}}
