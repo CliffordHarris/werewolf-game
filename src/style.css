@@ -60,7 +60,7 @@ button.seat b{visibility:hidden}.tag{pointer-events:none;text-align:center;font-
 .clock>div{display:flex;gap:6px}.clock button{font-size:15px;padding:4px 10px;min-height:44px}.clock.low strong{color:#c4122f}.clock.low i{background:var(--red)}.clock p{grid-column:1/-1;font-weight:700}
 .clock.big strong{font-size:54px;line-height:1}.clock.big>div{justify-self:end}.clock.big{grid-template-columns:1fr auto}.clock.big>span{grid-row:2;grid-column:1/-1}
 .votes{display:flex;align-items:center;gap:12px;font-weight:700}.votes strong{font-size:56px;line-height:1;font-weight:800}
-.accuse{display:grid;gap:6px}.accuse li{display:flex;justify-content:space-between;gap:10px;padding:8px 14px;border:3px solid #cfc4de;border-radius:14px}.accuse .now{border-color:var(--ink);background:var(--butter)}
+.accuse{display:grid;gap:6px}.accuse li{display:flex;flex-wrap:wrap;gap:0 6px;padding:8px 14px;border:3px solid #cfc4de;border-radius:14px}.accuse .now{border-color:var(--ink);background:var(--butter)}
 .wait{height:12px;border:3px solid var(--ink);border-radius:9px;overflow:hidden}.wait i{display:block;height:100%;background:#26b8ff;transform-origin:left;animation:wait 8s linear forwards}
 .stepper{display:flex;align-items:center;gap:10px}.stepper button{width:46px;padding:0;font-size:22px}.stepper strong{min-width:2.2em;text-align:center;font-variant-numeric:tabular-nums}
 .pick legend{font-weight:700;padding:0;margin-bottom:6px}.pick>div{display:flex;flex-wrap:wrap;gap:6px}.pick button{flex:1 1 auto;font-size:15px;padding:4px 10px;min-height:44px}.pick small{display:block;margin-top:6px}
@@ -135,3 +135,4 @@ dialog.wide{width:min(1180px,calc(100vw - 24px))}dialog::backdrop{background:rgb
 /* Group history */
 .group{grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:center;gap:8px 20px}.group h2{margin-bottom:6px}.group .line{align-items:center}.group form{min-width:min(340px,100%)}.group .note{grid-column:1/-1}
 @media(max-width:700px){.group{grid-template-columns:minmax(0,1fr)}}
+.team .why{margin-top:8px;font-size:14px;line-height:1.35;font-weight:700}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_OPTIONS, accuseBlocked, answer, apply, blocked, byId, dying, living, newGame, play, range, step, tally, voters, type Action, type Config, type Game, type Options, type StepRole } from './game';
 import { ROLES, ROLE_IDS, type RoleId } from './roles';
-import { balance, deckSize, packSize, preset, warnings, type Preset } from './setup';
+import { addBlocked, addRole, balance, deckSize, maxWolves, nameWarnings, packSize, preset, warnings, type Preset } from './setup';
 
 const cfg = (roles: RoleId[], o: Partial<Options> = {}): Config => ({
   seats: roles.map((role, i) => ({ id: 'p' + i, name: 'P' + i, color: '#fff', role })),
@@ -306,6 +306,36 @@ describe('setup', () => {
       for (const r of ROLE_IDS) expect(d[r] ?? 0).toBeLessThanOrEqual(ROLES[r].max);
       if (k !== 'first') expect(Math.abs(balance(d)), `${k} ${n}`).toBeLessThanOrEqual(5);
     }
+  });
+});
+
+describe('setup safeguards', () => {
+  const stops = (d: Parameters<typeof warnings>[0], n: number) => warnings(d, n).filter(w => w.stop).map(w => w.text);
+  it('presets fit from the smallest table up', () => {
+    for (const k of ['first', 'classic', 'secrets'] as Preset[]) for (let n = 5; n <= 30; n++) expect(stops(preset(k, n), n), `${k} ${n}`).toEqual([]);
+  });
+  it('caps the whole pack, not just plain werewolves', () => {
+    const d = { seer: 1, werewolf: 1, cub: 1, villager: 5 };
+    expect(maxWolves(8)).toBe(2);
+    for (const r of ['werewolf', 'lonewolf'] as RoleId[]) { expect(addBlocked(d, r, 8)).toMatch(/at most 2/); expect(addRole(d, r, 8)).toBe(d); }
+    expect(stops({ seer: 1, werewolf: 3, villager: 4 }, 8).join()).toMatch(/Too many werewolves/);
+  });
+  it('no order of adding roles can overfill the table or the pack', () => {
+    for (let n = 5; n <= 30; n++) {
+      let d = preset('first', n);
+      for (let i = 0; i < 3; i++) for (const r of [...ROLE_IDS].reverse()) d = addRole(d, r, n);
+      expect(deckSize(d)).toBe(n); expect(packSize(d)).toBeLessThanOrEqual(maxWolves(n));
+      for (const r of ROLE_IDS) { expect(d[r] ?? 0).toBeGreaterThanOrEqual(0); expect(d[r] ?? 0).toBeLessThanOrEqual(ROLES[r].max); }
+    }
+  });
+  it('a new role takes a villager’s place, and is refused when none are left', () => {
+    expect(addRole({ seer: 1, werewolf: 1, villager: 4 }, 'witch', 6)).toEqual({ seer: 1, werewolf: 1, villager: 3, witch: 1 });
+    expect(addBlocked({ seer: 1, werewolf: 1, witch: 1, hunter: 1, prince: 1 }, 'mayor', 5)).toMatch(/Remove one/);
+  });
+  it('catches blank and repeated names', () => {
+    const seats = (...x: string[]) => x.map((name, i) => ({ id: 'p' + i, name, color: '#fff' }));
+    expect(nameWarnings(seats('Ana', 'Ben'))).toEqual([]);
+    expect(nameWarnings(seats('Ana', ' ana', 'ANA', ' '))).toHaveLength(2);
   });
 });
 
