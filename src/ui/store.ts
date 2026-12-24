@@ -41,5 +41,5 @@ export function useGame() {
     put({ ...saved, id: saved.id ?? newId(), startedAt: saved.startedAt ?? Date.now(), actions, endedAt: over ? Date.now() : undefined });
     return null;
   }, [saved, put]);
-  return { game, saved, act, undo: () => saved && put({ ...saved, actions: saved.actions.slice(0, -1), endedAt: undefined }), start: (s: Saved) => put({ ...s, id: newId(), startedAt: Date.now() }), quit: () => put(null) };
+  return { game, saved, act, undo: () => saved && put({ ...saved, id: game?.phase === 'over' ? newId() : saved.id, actions: saved.actions.slice(0, -1), endedAt: undefined }), start: (s: Saved) => put({ ...s, id: newId(), startedAt: Date.now() }), quit: () => put(null) };
 }

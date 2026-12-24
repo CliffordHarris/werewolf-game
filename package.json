@@ -12,10 +12,13 @@
   "dependencies": {
     "@fontsource/grandstander": "^5.3.1",
     "@fontsource/grenze-gotisch": "^5.3.1",
+    "@netlify/blobs": "^11.1.15",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@netlify/functions": "^7.1.1",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",

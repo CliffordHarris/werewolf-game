@@ -158,7 +158,8 @@ function action(v: unknown): Action {
 }
 /** Drops undefined fields, so a checked copy matches the original exactly. */
 const tidy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
-function record(v: unknown): GameRecord {
+/** Checks and copies one game. Throws if anything about it is wrong. */
+export function readGame(v: unknown): GameRecord {
   const r = obj(v), c = obj(r.config);
   return tidy({
     id: str(r.id, 40), startedAt: num(r.startedAt, 0, DATE), endedAt: num(r.endedAt, 0, DATE), layout: one(r.layout, LAYOUTS),
@@ -184,5 +185,5 @@ export function readBackup(text: string): { games: GameRecord[]; villages: Villa
   if (b.version !== 1) throw new Error('That backup was made by a newer version of Moonkeeper.');
   let skipped = 0;
   const each = <T,>(v: unknown, f: (x: unknown) => T): T[] => (Array.isArray(v) ? v : []).flatMap(x => { try { return [f(x)]; } catch { skipped++; return []; } });
-  return { games: each(b.games, record), villages: each(b.villages, village), skipped };
+  return { games: each(b.games, readGame), villages: each(b.villages, village), skipped };
 }

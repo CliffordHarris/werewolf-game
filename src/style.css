@@ -131,3 +131,7 @@ dialog.wide{width:min(1180px,calc(100vw - 24px))}dialog::backdrop{background:rgb
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{padding:9px 12px;text-align:left;white-space:nowrap;border-bottom:3px solid #ece5f5}thead th{font-size:15px}
 @keyframes tell{from{opacity:0;transform:translateY(8px)}}
 @media(max-width:1000px){.tale{grid-template-columns:minmax(0,1fr)}}
+
+/* Group history */
+.group{grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:center;gap:8px 20px}.group h2{margin-bottom:6px}.group .line{align-items:center}.group form{min-width:min(340px,100%)}.group .note{grid-column:1/-1}
+@media(max-width:700px){.group{grid-template-columns:minmax(0,1fr)}}
