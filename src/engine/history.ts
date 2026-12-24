@@ -114,7 +114,7 @@ export function stats(records: GameRecord[]): Stats {
 
 // ---------- Backup files ----------
 
-export interface VillageBackup { name: string; setup: { seats: Seat[]; deck: Deck; options: Options; layout: Layout; preset: 'first' | 'classic' | 'secrets' | null; assign: 'night' | 'now' } }
+export interface VillageBackup { name: string; setup: { seats: Seat[]; deck: Deck; options: Options; layout: Layout; preset: 'first' | 'classic' | 'secrets' | null; assign: 'night' | 'now' | 'show' } }
 export interface Backup { app: 'moonkeeper'; version: 1; games: GameRecord[]; villages: VillageBackup[] }
 
 // A backup can come from anyone, so every value is checked and copied field by field.
@@ -172,7 +172,7 @@ export function readGame(v: unknown): GameRecord {
 function village(v: unknown): VillageBackup {
   const x = obj(v), s = obj(x.setup), list = seats(s.seats);
   if (list.length < 5) bad();
-  return tidy({ name: str(x.name, 40), setup: { seats: list, deck: deck(s.deck), options: options(s.options), layout: one(s.layout, LAYOUTS), preset: s.preset == null ? null : one(s.preset, ['first', 'classic', 'secrets']), assign: one(s.assign, ['night', 'now']) } });
+  return tidy({ name: str(x.name, 40), setup: { seats: list, deck: deck(s.deck), options: options(s.options), layout: one(s.layout, LAYOUTS), preset: s.preset == null ? null : one(s.preset, ['first', 'classic', 'secrets']), assign: one(s.assign, ['night', 'now', 'show']) } });
 }
 
 export const makeBackup = (games: GameRecord[], villages: VillageBackup[]): Backup => ({ app: 'moonkeeper', version: 1, games, villages });

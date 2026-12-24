@@ -1,6 +1,6 @@
 # Moonkeeper
 
-A private screen for the narrator of a werewolf party game. It says who to wake next, remembers every choice, blocks illegal moves and works out who dies. Players keep using real cards.
+A private screen for the narrator of a werewolf party game. It says who to wake next, remembers every choice, blocks illegal moves and works out who dies. Players can use real cards, or come up to the screen one at a time to see their role.
 
 ## Run it
 

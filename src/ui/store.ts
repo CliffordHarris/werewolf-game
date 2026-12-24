@@ -4,7 +4,7 @@ import { preset, type Preset } from '../engine/setup';
 import type { Layout } from '../engine/history';
 
 export type { Layout };
-export interface Setup { seats: Seat[]; deck: Deck; options: Options; layout: Layout; preset: Preset | null; assign: 'night' | 'now' }
+export interface Setup { seats: Seat[]; deck: Deck; options: Options; layout: Layout; preset: Preset | null; assign: 'night' | 'now' | 'show' }
 export interface Village { name: string; setup: Setup }
 export interface Saved { config: Config; actions: Action[]; layout: Layout; id?: string; startedAt?: number; endedAt?: number }
 

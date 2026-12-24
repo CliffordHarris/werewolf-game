@@ -6,6 +6,7 @@ import { PRESETS, addBlocked, addRole, balance, deckSize, nameWarnings, preset, 
 import { Character, Stage, type SeatView } from './Stage';
 import { RoleBook, signed } from './RoleBook';
 import { Dialog } from './Dialog';
+import { Reveal, type Deal } from './Reveal';
 import { COLORS, freshSetup, makeSeat, useStored, type Layout, type Saved, type Setup as SetupState, type Village } from './store';
 
 const TABS = ['Players', 'Roles', 'Rules'] as const;
@@ -15,6 +16,7 @@ const cardsLeft = (deck: Deck, seats: Seat[]) => (r: RoleId) => (deck[r] ?? 0) -
 export function Setup({ onStart, onHistory }: { onStart: (s: Saved) => void; onHistory: () => void }) {
   const [s, set] = useStored<SetupState>('mk-setup', freshSetup);
   const [villages, setVillages] = useStored<Village[]>('mk-villages', () => []);
+  const [deal, setDeal] = useStored<Deal | null>('mk-deal', () => null);
   const [tab, setTab] = useState(0);
   const turn = (i: number) => { setTab(i); window.scrollTo(0, 0); };
   const [edit, setEdit] = useState<string | null>(null);
@@ -37,16 +39,21 @@ export function Setup({ onStart, onHistory }: { onStart: (s: Saved) => void; onH
   const count = (d: number) => setSeats(d > 0 ? [...s.seats, makeSeat(n)] : s.seats.slice(0, -1));
   const moveSeat = (id: string, to: number) => { const seats = s.seats.filter(x => x.id !== id); seats.splice(to, 0, s.seats.find(x => x.id === id)!); set(o => ({ ...o, seats })); };
   const patch = (id: string, p: Partial<Seat>) => set(o => ({ ...o, seats: o.seats.map(x => (x.id === id ? { ...x, ...p } : x)) }));
-  const deal = () => {
+  const shuffled = (): Seat[] => {
     const cards = ROLE_IDS.flatMap(r => Array<RoleId>(s.deck[r] ?? 0).fill(r));
     for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
-    set(o => ({ ...o, seats: o.seats.map((x, i) => ({ ...x, role: cards[i] ?? null })) }));
+    return s.seats.map((x, i) => ({ ...x, role: cards[i] ?? null }));
   };
   const left = cardsLeft(s.deck, s.seats), overdealt = s.assign === 'now' && ROLE_IDS.some(r => left(r) < 0);
-  const start = () => onStart({ config: { seats: s.seats.map(x => ({ ...x, role: s.assign === 'now' ? x.role : null })), deck: s.deck, options: s.options }, actions: [], layout: s.layout });
+  const start = () => {
+    const seats = s.assign === 'show' ? shuffled() : s.seats.map(x => ({ ...x, role: s.assign === 'now' ? x.role : null }));
+    const saved: Saved = { config: { seats, deck: s.deck, options: s.options }, actions: [], layout: s.layout };
+    if (s.assign === 'show') { setDeal({ saved, seen: [] }); window.scrollTo(0, 0); } else onStart(saved);
+  };
   const views = (known: boolean): SeatView[] => s.seats.map(x => ({ id: x.id, name: x.name, color: x.color, role: known ? x.role ?? null : null, mood: 'awake', label: known && x.role ? `${x.name}, ${ROLES[x.role].name}` : x.name }));
   const editing = s.seats.find(x => x.id === edit);
 
+  if (deal) return <Reveal deal={deal} onSeen={id => setDeal(d => d && { ...d, seen: [...new Set([...d.seen, id])] })} onCancel={() => setDeal(null)} onStart={() => { setDeal(null); onStart(deal.saved); }} />;
   return (
     <div className="setup">
       <header className="top">
@@ -106,9 +113,9 @@ export function Setup({ onStart, onHistory }: { onStart: (s: Saved) => void; onH
           </div>
           <section className="card">
             <h2>House rules</h2>
-            <Pick label="How will you learn who has which card?" value={s.assign} options={[['night', 'During night one'], ['now', 'Enter them now']]} onChange={assign => set(o => ({ ...o, assign }))}
-              hint={s.assign === 'night' ? 'The app calls each role on the first night and you tap whoever responds.' : 'Tap each player and choose their card. Anyone left blank is found on night one.'} />
-            {s.assign === 'now' && <div className="line"><button type="button" onClick={deal}>Deal at random</button><button type="button" onClick={() => set(o => ({ ...o, seats: o.seats.map(x => ({ ...x, role: null })) }))}>Clear cards</button></div>}
+            <Pick label="How will you learn who has which role?" value={s.assign} options={[['night', 'During night one'], ['now', 'Enter them now'], ['show', 'Show players on this screen']]} onChange={assign => set(o => ({ ...o, assign }))}
+              hint={s.assign === 'night' ? 'The app calls each role on the first night and you tap whoever responds.' : s.assign === 'show' ? 'No cards needed. The app deals at random, then you call players up one at a time to see their role.' : 'Tap each player and choose their card. Anyone left blank is found on night one.'} />
+            {s.assign === 'now' && <div className="line"><button type="button" onClick={() => { const seats = shuffled(); set(o => ({ ...o, seats })); }}>Deal at random</button><button type="button" onClick={() => set(o => ({ ...o, seats: o.seats.map(x => ({ ...x, role: null })) }))}>Clear cards</button></div>}
             {overdealt && <p className="note stop">Some players hold cards that aren’t in this game. Clear the cards or deal again.</p>}
             <Pick label="When someone dies, reveal" value={s.options.reveal} options={[['role', 'Their role'], ['side', 'Werewolf or not'], ['none', 'Nothing']]} onChange={v => opt('reveal', v)} hint={s.options.reveal === 'role' ? undefined : 'Dead roles are still called at night, so nobody can tell who died.'} />
             <Pick label="Voting" value={s.options.vote} options={[['thumbs', 'Accuse, then raise hands'], ['pointing', 'Everyone points']]} onChange={v => opt('vote', v)} />
@@ -122,7 +129,7 @@ export function Setup({ onStart, onHistory }: { onStart: (s: Saved) => void; onH
             </div>
             {stop && <p className="note stop">{warn.find(w => w.stop)!.text} Fix this under Roles.</p>}
             {names.map(w => <p key={w.text} className="note stop">{w.text}</p>)}
-            <button type="button" className="go" disabled={stop || overdealt || names.some(w => w.stop)} onClick={start}>Begin night one</button>
+            <button type="button" className="go" disabled={stop || overdealt || names.some(w => w.stop)} onClick={start}>{s.assign === 'show' ? 'Deal and show roles' : 'Begin night one'}</button>
           </section>
         </main>
       )}
