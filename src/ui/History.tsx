@@ -39,7 +39,7 @@ export function History({ onClose }: { onClose: () => void }) {
       if (more.length) save('mk-villages', [...mine, ...more]);
       await refresh();
       const same = b.games.length - fresh.length + b.villages.length - more.length;
-      setMsg(`Added ${many(fresh.length, 'game')} and ${many(more.length, 'village')}.${same ? ` Skipped ${same} you already have.` : ''}${b.skipped ? ` ${many(b.skipped, 'damaged entry').replace('entrys', 'entries')} couldn’t be read.` : ''}`);
+      setMsg(`Added ${many(fresh.length, 'game')} and ${many(more.length, 'village')}.${same ? ` Skipped ${same} you already have.` : ''}${b.skipped ? ` ${many(b.skipped, 'damaged entry').replace('entrys', 'entries')} couldn’t be read.` : ''}${net.joined && !net.narrator && fresh.length ? ' Games your group deleted stay deleted.' : ''}`);
     } catch (x) { setMsg(x instanceof Error && /Moonkeeper/.test(x.message) ? x.message : 'Couldn’t save those games in this browser.'); }
   };
 
@@ -63,7 +63,7 @@ export function History({ onClose }: { onClose: () => void }) {
               <li key={g.id}>
                 <div className="cast">{g.fates.filter(f => f.won).slice(0, 5).map((f, i) => <Character key={i} role={f.role} mood={f.died ? 'ghost' : 'awake'} />)}</div>
                 <div><h3>{ENDING[g.side].title}</h3><p>{when(g.endedAt)}<br />{g.fates.length} players, {many(g.nights, 'night')}</p>
-                  <div className="line"><button type="button" className="now" onClick={() => setWatch(g)}>Watch</button><button type="button" aria-label={`Delete the game from ${when(g.endedAt)}`} onClick={() => setDrop(g)}>Delete</button></div></div>
+                  <div className="line"><button type="button" className="now" onClick={() => setWatch(g)}>Watch</button>{(!net.joined || net.narrator) && <button type="button" aria-label={`Delete the game from ${when(g.endedAt)}`} onClick={() => setDrop(g)}>Delete</button>}</div></div>
               </li>))}
           </ul></section>
           {!!s.players.length && <section className="card"><h2>Players</h2><div className="scroll"><table><thead><tr><th>Name</th><th>Games</th><th>Wins</th><th>Wins as werewolf</th><th>Eaten first</th><th>Survived</th></tr></thead>
@@ -86,7 +86,7 @@ function GroupCard({ count }: { count: number }) {
     setBusy(false);
   };
   if (net.joined) return (
-    <section className="card group"><div role="status"><h2>Group history</h2><p>{net.busy ? 'Checking for new games…' : net.error || 'Up to date. Finished games are shared with everyone who has the passcode.'}</p></div>
+    <section className="card group"><div role="status"><h2>Group history</h2><p>{net.narrator && !net.busy && !net.error ? 'You joined as narrator, so you can delete games for everyone. ' : ''}{net.busy ? 'Checking for new games…' : net.error || 'Up to date. Finished games are shared with everyone who has the passcode.'}</p></div>
       <div className="line"><button type="button" disabled={net.busy} onClick={() => void sync()}>Check now</button><button type="button" onClick={leave}>Leave group</button></div></section>
   );
   return (

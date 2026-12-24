@@ -10,13 +10,15 @@ const no = (status: number, error: string) => send(status, { error });
 const digest = (s: string) => createHash('sha256').update(s).digest();
 const mapAll = <T, U>(list: T[], f: (x: T) => Promise<U>) => Promise.all(list.map(f));
 
+export interface Codes { group?: string; narrator?: string }
+
 /**
- * The group's shared history.
+ * The group's shared history. The group passcode reads and adds games. The narrator passcode also deletes and restores them.
  *   games/<id>  a finished game. Never overwritten.
  *   gone/<id>   marks a deleted game, so other devices remove their copy instead of adding it back.
  *   links/<t>   the game a share link opens; link/<id> is the reverse, so each game has one link.
  */
-export async function handle(req: Request, store: Store, passcode: string | undefined): Promise<Response> {
+export async function handle(req: Request, store: Store, { group, narrator }: Codes): Promise<Response> {
   const url = new URL(req.url), [, , area, id, extra, more] = url.pathname.split('/');
   if (more !== undefined) return no(404, 'Not found.');
 
@@ -28,10 +30,13 @@ export async function handle(req: Request, store: Store, passcode: string | unde
   }
   if (area !== 'games') return no(404, 'Not found.');
 
-  if (!passcode || passcode.length < MIN_PASSCODE) return no(503, `Online history isn’t set up yet. The site needs a passcode of at least ${MIN_PASSCODE} characters.`);
+  if (!group || group.length < MIN_PASSCODE) return no(503, `Online history isn’t set up yet. The site needs a passcode of at least ${MIN_PASSCODE} characters.`);
   let given = '';
   try { given = decodeURIComponent((req.headers.get('authorization') ?? '').replace(/^Bearer /, '')); } catch { /* counts as wrong */ }
-  if (!timingSafeEqual(digest(given), digest(passcode))) return no(401, 'That passcode isn’t right.');
+  const is = (code: string) => timingSafeEqual(digest(given), digest(code));
+  // A missing, short or shared narrator passcode turns deleting off, rather than on for everyone.
+  const mayDelete = !!narrator && narrator.length >= MIN_PASSCODE && narrator !== group && is(narrator);
+  if (!mayDelete && !is(group)) return no(401, 'That passcode isn’t right.');
 
   if (id === undefined && req.method === 'GET') {
     const ids = url.searchParams.get('ids')?.split(',');
@@ -42,7 +47,7 @@ export async function handle(req: Request, store: Store, passcode: string | unde
     }
     const keys = async (prefix: string) => (await store.list({ prefix })).blobs.map(b => b.key.slice(prefix.length));
     const [all, gone] = await Promise.all([keys('games/'), keys('gone/')]), dead = new Set(gone);
-    return send(200, { games: all.filter(i => !dead.has(i)), gone });
+    return send(200, { games: all.filter(i => !dead.has(i)), gone, narrator: mayDelete });
   }
 
   if (id === undefined && req.method === 'POST') {
@@ -52,7 +57,7 @@ export async function handle(req: Request, store: Store, passcode: string | unde
     let games: unknown, restore: unknown;
     try { ({ games, restore } = JSON.parse(text)); } catch { return no(400, 'Bad request.'); }
     if (!Array.isArray(games) || games.length > MAX_BATCH) return no(400, 'Bad request.');
-    const back = new Set(Array.isArray(restore) ? restore : []);
+    const back = new Set(mayDelete && Array.isArray(restore) ? restore : []);
     const saved: string[] = [], refused: string[] = [];
     await mapAll(games, async raw => {
       let g: GameRecord;
@@ -67,6 +72,7 @@ export async function handle(req: Request, store: Store, passcode: string | unde
 
   if (id !== undefined && !ID.test(id)) return no(400, 'Bad request.');
   if (id !== undefined && extra === undefined && req.method === 'DELETE') {
+    if (!mayDelete) return no(403, 'Only the narrator passcode can delete games.');
     // Mark it first: if the second step fails, the game still counts as deleted.
     await store.set(`gone/${id}`, new Date().toISOString());
     await store.delete(`games/${id}`);

@@ -13,7 +13,7 @@ import { chapters } from '../engine/history';
 import { setSound, sound, soundOn } from './sound';
 import type { Layout } from './store';
 
-export type Kept = 'saving' | 'saved' | 'shared' | 'failed';
+export type Kept = 'saving' | 'saved' | 'later' | 'shared' | 'failed';
 interface Props { kept: Kept; onWatch: () => void; game: Game; moves: number; layout: Layout; act: (a: Action) => string | null; undo: () => void; quit: () => void }
 type Part = 'target' | 'by' | 'second';
 const PARTS: Part[] = ['by', 'target', 'second'];
@@ -191,7 +191,7 @@ export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }:
       </main>
       {open === 'players' && <Players g={g} act={act} onClose={() => setOpen(null)} />}
       {open === 'book' && <RoleBook onClose={() => setOpen(null)} />}
-      {open === 'quit' && <Dialog title="Start a new game?" onClose={() => setOpen(null)}><p>{g.phase === 'over' && (kept === 'saved' || kept === 'shared') ? 'This game is saved in Past games.' : 'This game will be cleared and won’t be saved.'} Your players, roles and rules are kept.</p><div className="btns"><button type="button" onClick={() => setOpen(null)}>Keep playing</button><button type="button" className="go" onClick={quit}>New game</button></div></Dialog>}
+      {open === 'quit' && <Dialog title="Start a new game?" onClose={() => setOpen(null)}><p>{g.phase === 'over' && kept !== 'saving' && kept !== 'failed' ? 'This game is saved in Past games.' : 'This game will be cleared and won’t be saved.'} Your players, roles and rules are kept.</p><div className="btns"><button type="button" onClick={() => setOpen(null)}>Keep playing</button><button type="button" className="go" onClick={quit}>New game</button></div></Dialog>}
       {cover && <Cover night={dark} timer={g.phase === 'day' ? timer : null} title={g.phase === 'night' ? 'The village is sleeping' : `Day ${g.night}`} onOpen={() => setCover(false)} />}
     </div>
   );
@@ -251,7 +251,7 @@ function Ending({ g, kept, onWatch, onNew }: { g: Game; kept: Kept; onWatch: () 
     <h2>{e.title}</h2><Say>{e.text}</Say>
     <ul className="winners">{win.map(p => <li key={p.id}><Character role={p.role} mood={p.alive ? 'awake' : 'ghost'} color={p.color} />{p.name}</li>)}</ul>
     <div className="recap"><h3>The story</h3><Story story={story} /></div>
-    <p className={`note${kept === 'failed' ? ' stop' : ' no'}`} role="status">{kept === 'failed' ? 'This browser couldn’t save the game. Copy the story to keep it.' : kept === 'shared' ? 'Saved to Past games and shared with your group.' : kept === 'saved' ? 'Saved to Past games on this device.' : 'Saving…'}</p>
+    <p className={`note${kept === 'failed' ? ' stop' : ' no'}`} role="status">{kept === 'failed' ? 'This browser couldn’t save the game. Copy the story to keep it.' : kept === 'shared' ? 'Saved to Past games and shared with your group.' : kept === 'later' ? 'Saved to Past games. Your group will see it once you start a new game.' : kept === 'saved' ? 'Saved to Past games on this device.' : 'Saving…'}</p>
     <div className="btns"><button type="button" onClick={onWatch}>Watch it back</button><CopyStory side={side} story={story} /><button type="button" className="go" onClick={onNew}>New game</button></div>
   </>;
 }

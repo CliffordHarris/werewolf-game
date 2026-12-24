@@ -21,13 +21,13 @@ npm run build    # production build in dist/, works offline once opened
 
 ## Group history online
 
-Finished games can be shared with a group that has one passcode. Anyone with the passcode can browse, add and delete games. A share link opens one game without the passcode.
+Finished games can be shared with a group that has one passcode. Anyone with the passcode can browse and add games. A separate narrator passcode also deletes and restores them; enter it in the same place. A share link opens one game without the passcode.
 
 - `server/api.ts` is the whole server. `netlify/functions/history.ts` runs it on Netlify and stores games in Netlify Blobs.
 - `src/ui/sync.ts` keeps each device in line with the group, and the app still works offline.
-- To try it on your computer: `MOONKEEPER_PASSCODE='pick a passcode' npm run dev`. Those games stay in `.netlify/history`.
+- To try it on your computer: `MOONKEEPER_PASSCODE='pick a passcode' MOONKEEPER_NARRATOR_PASSCODE='pick another' npm run dev`. Those games stay in `.netlify/history`.
 
-To put it on Netlify: import this repository, add an environment variable named `MOONKEEPER_PASSCODE` (8 characters or more, a few random words is best), then deploy. `netlify.toml` has the other settings. Changing the passcode means everyone has to enter the new one, and a deploy is needed for it to take effect.
+To put it on Netlify: import this repository, add two environment variables, `MOONKEEPER_PASSCODE` for players and `MOONKEEPER_NARRATOR_PASSCODE` for you, then deploy. Each needs 8 characters or more (a few random words is best) and they must differ. Without the second one, nobody can delete shared games. `netlify.toml` has the other settings. Changing a passcode means everyone has to enter the new one, and a deploy is needed for it to take effect.
 
 ## Rules choices
 

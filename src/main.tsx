@@ -19,7 +19,7 @@ import { sound } from './ui/sound';
 
 function App() {
   const { game, saved, act, undo, start, quit } = useGame();
-  const [link, setLink] = useState(() => location.hash.match(/^#game=(\w+)$/)?.[1]), { joined } = useSync();
+  const [link, setLink] = useState(() => location.hash.match(/^#game=(\w+)$/)?.[1]), { joined, narrator } = useSync();
   const [past, setPast] = useState(location.hash === '#past'), [watching, setWatching] = useState(false), [kept, setKept] = useState<Kept>('saving');
   const over = game?.phase === 'over';
   const record = useMemo(() => {
@@ -31,9 +31,12 @@ function App() {
     if (!record) return;
     let live = true;
     setKept('saving');
-    putGames([record]).then(async () => { if (live) setKept('saved'); if (joined && await sync() && live) setKept('shared'); }, () => live && setKept('failed'));
+    putGames([record]).then(async () => { if (live) setKept('saved'); if (joined && !narrator && live) setKept('later'); if (narrator && await sync() && live) setKept('shared'); }, () => live && setKept('failed'));
     return () => { live = false; };
-  }, [record, joined]);
+  }, [record, joined, narrator]);
+  // Catches up with the group when the app opens, and after leaving a finished game.
+  const idle = !saved;
+  useEffect(() => { if (idle && joined) void sync(); }, [idle, joined]);
   useEffect(() => {
     const f = () => { setLink(location.hash.match(/^#game=(\w+)$/)?.[1]); if (location.hash === '#past') setPast(true); };
     addEventListener('hashchange', f);

@@ -18,7 +18,7 @@ export function localHistory(): Plugin {
     try {
       const parts: Buffer[] = [];
       for await (const p of req) parts.push(p as Buffer);
-      const r = await handle(new Request(`http://local${req.url}`, { method: req.method, body: parts.length ? Buffer.concat(parts) : undefined, headers: { authorization: req.headers.authorization ?? '' } }), await (store ??= open()), process.env.MOONKEEPER_PASSCODE);
+      const r = await handle(new Request(`http://local${req.url}`, { method: req.method, body: parts.length ? Buffer.concat(parts) : undefined, headers: { authorization: req.headers.authorization ?? '' } }), await (store ??= open()), { group: process.env.MOONKEEPER_PASSCODE, narrator: process.env.MOONKEEPER_NARRATOR_PASSCODE });
       res.writeHead(r.status, Object.fromEntries(r.headers)).end(await r.text());
     } catch (e) { next(e); }
   };
