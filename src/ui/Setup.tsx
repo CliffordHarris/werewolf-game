@@ -12,7 +12,7 @@ const TABS = ['Players', 'Roles', 'Rules'] as const;
 const MAX = 30;
 const cardsLeft = (deck: Deck, seats: Seat[]) => (r: RoleId) => (deck[r] ?? 0) - seats.filter(s => s.role === r).length;
 
-export function Setup({ onStart }: { onStart: (s: Saved) => void }) {
+export function Setup({ onStart, onHistory }: { onStart: (s: Saved) => void; onHistory: () => void }) {
   const [s, set] = useStored<SetupState>('mk-setup', freshSetup);
   const [villages, setVillages] = useStored<Village[]>('mk-villages', () => []);
   const [tab, setTab] = useState(0);
@@ -52,6 +52,7 @@ export function Setup({ onStart }: { onStart: (s: Saved) => void }) {
       <header className="top">
         <h1>Moonkeeper</h1>
         <nav aria-label="Setup steps">{TABS.map((t, i) => <button key={t} type="button" className={i === tab ? 'now' : ''} aria-current={i === tab ? 'step' : undefined} onClick={() => turn(i)}>{t}</button>)}</nav>
+        <button type="button" onClick={onHistory}>Past games</button>
         <button type="button" onClick={() => setBook(true)}>All characters</button>
       </header>
 

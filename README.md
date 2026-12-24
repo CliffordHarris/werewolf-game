@@ -16,7 +16,18 @@ npm run build    # production build in dist/, works offline once opened
 - `src/engine/` holds the rules, with no screen code. `game.ts` runs a game from a list of actions, so undo is just replaying one fewer.
 - `src/engine/script.ts` holds everything the narrator reads aloud.
 - `src/art/characters.ts` draws all 26 characters in code.
-- `src/ui/` holds the screens. Games and saved villages stay in this browser only.
+- `src/ui/` holds the screens. The game in progress and saved villages are in localStorage; finished games are in IndexedDB. Both stay in this browser unless you join a group.
+- `src/engine/history.ts` turns finished games into records, replays, stats and backup files. Backup files are checked field by field, because they can come from anyone.
+
+## Group history online
+
+Finished games can be shared with a group that has one passcode. Anyone with the passcode can browse and add games. A separate narrator passcode also deletes and restores them; enter it in the same place. A share link opens one game without the passcode.
+
+- `server/api.ts` is the whole server. `netlify/functions/history.ts` runs it on Netlify and stores games in Netlify Blobs.
+- `src/ui/sync.ts` keeps each device in line with the group, and the app still works offline.
+- To try it on your computer: `MOONKEEPER_PASSCODE='pick a passcode' MOONKEEPER_NARRATOR_PASSCODE='pick another' npm run dev`. Those games stay in `.netlify/history`.
+
+To put it on Netlify: import this repository, add two environment variables, `MOONKEEPER_PASSCODE` for players and `MOONKEEPER_NARRATOR_PASSCODE` for you, then deploy. Each needs 8 characters or more (a few random words is best) and they must differ. Without the second one, nobody can delete shared games. `netlify.toml` has the other settings. Changing a passcode means everyone has to enter the new one, and a deploy is needed for it to take effect.
 
 ## Rules choices
 

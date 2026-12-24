@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ROLES, ROLE_IDS, type RoleId } from '../engine/roles';
-import { accuseBlocked, answer, blocked, byId, dying, forcedVote, isWolf, range, seerActor, shotBlocked, step, tally, voters, type Action, type Game } from '../engine/game';
+import { accuseBlocked, answer, blocked, byId, dying, forcedVote, range, shotBlocked, step, tally, voters, type Action, type Game } from '../engine/game';
 import { ENDING, announce, nightfall, script, sunrise } from '../engine/script';
 import { Character, Html, MARKS, Scene, Stage, useTall, type Mark, type SeatView } from './Stage';
 import { Dialog } from './Dialog';
 import { RoleBook } from './RoleBook';
 import { clock } from './Setup';
 import { useTimer, type Timer } from './useTimer';
+import { awake, seatView, statusMarks } from './seats';
+import { CopyStory, Story } from './Story';
+import { chapters } from '../engine/history';
 import { setSound, sound, soundOn } from './sound';
 import type { Layout } from './store';
 
-interface Props { game: Game; moves: number; layout: Layout; act: (a: Action) => string | null; undo: () => void; quit: () => void }
+export type Kept = 'saving' | 'saved' | 'later' | 'shared' | 'failed';
+interface Props { kept: Kept; onWatch: () => void; game: Game; moves: number; layout: Layout; act: (a: Action) => string | null; undo: () => void; quit: () => void }
 type Part = 'target' | 'by' | 'second';
 const PARTS: Part[] = ['by', 'target', 'second'];
 
-export function Play({ game: g, moves, layout, act, undo, quit }: Props) {
+export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }: Props) {
   const s = step(g);
   const [picked, setPicked] = useState<string[]>([]);
   const [heal, setHeal] = useState(false);
@@ -80,41 +84,21 @@ export function Play({ game: g, moves, layout, act, undo, quit }: Props) {
   };
 
   // ---------- What each seat shows ----------
-  const awake = (p: Game['players'][number]) => {
-    if (g.phase !== 'night') return p.id !== g.exiled;
-    if (!s || s.kind === 'fake' || s.kind === 'note') return false;
-    if (s.role === 'pack' || (s.kind === 'identify' && (s.role === 'cub' || s.role === 'lonewolf'))) return isWolf(p) && p.id !== g.tonight.turned;
-    if (s.role === 'lovers') return g.lovers.includes(p.id);
-    if (s.role === 'seer') return seerActor(g)?.id === p.id;
-    return p.role === s.role;
-  };
   const marks = (id: string): Mark[] => {
-    const t = g.tonight, out: Mark[] = [], p = byId(g, id);
-    if (g.accused) out.push(forcedVote(p) ?? picked.includes(id) ? 'yes' : 'no');
-    if (g.accused && !voters(g).includes(p)) out.pop();
-    if (g.accused?.target === id || (g.phase === 'day' && !g.accused && o.vote === 'thumbs' && picked[1] === id)) out.push('accused');
-    if (g.phase === 'night' && t.victims.includes(id) && t.turned !== id) out.push('victim');
-    if (g.phase === 'night' && t.protect === id) out.push('shield');
-    if (t.heal === id && g.phase === 'night') out.push('heal');
-    if (t.poison === id && g.phase === 'night') out.push('poison');
-    if (g.silenced === id || (g.phase === 'night' && t.silence === id)) out.push('mute');
-    if (g.exiled === id || (g.phase === 'night' && t.exile === id)) out.push('away');
-    if (p.alive && g.wound?.id === id) out.push('wound');
-    if (p.turned) out.push('wolf');
-    if (g.lovers.includes(id)) out.push('love');
-    if (g.cult.length > 1 && g.cult.includes(id)) out.push('cult');
+    const p = byId(g, id), out = statusMarks(g, id);
+    if (g.accused && voters(g).includes(p)) out.unshift(forcedVote(p) ?? picked.includes(id) ? 'yes' : 'no');
+    if (g.phase === 'day' && !g.accused && o.vote === 'thumbs' && picked[1] === id) out.unshift('accused');
     return out;
   };
   const views: SeatView[] = g.players.map(p => ({
-    id: p.id, name: p.name, color: p.color, role: p.role, mood: !p.alive ? 'ghost' : awake(p) ? 'awake' : 'asleep',
-    label: `${p.name}, ${p.role ? ROLES[p.role].name : 'card unknown'}${p.alive ? '' : ', out of the game'}`,
-    marks: marks(p.id), on: picked.includes(p.id) && !g.accused, dim: p.alive && !awake(p) && choosing && !picked.includes(p.id) && !!reason(p.id) && !g.accused || (g.phase === 'day' && !g.accused && p.alive && !picked.includes(p.id) && !!reason(p.id)), away: g.exiled === p.id, count: counts[p.id],
+    ...seatView(g, p, s),
+    marks: marks(p.id), on: picked.includes(p.id) && !g.accused, dim: p.alive && !awake(g, p, s) && choosing && !picked.includes(p.id) && !!reason(p.id) && !g.accused || (g.phase === 'day' && !g.accused && p.alive && !picked.includes(p.id) && !!reason(p.id)), count: counts[p.id],
   }));
 
   // ---------- The card ----------
   const nm = (id: string) => byId(g, id).name;
   let body: ReactNode;
-  if (g.phase === 'over' && g.result) body = <Ending g={g} onNew={() => setOpen('quit')} />;
+  if (g.phase === 'over' && g.result) body = <Ending g={g} kept={kept} onWatch={onWatch} onNew={() => setOpen('quit')} />;
   else if (s) {
     const c = script(g, s), told = picked[0] ? answer(g, picked[0]) : null, { min, max } = range(g, picked), doomed = s.kind === 'witch' ? dying(g) : [];
     const ready = s.kind === 'identify' || s.kind === 'pick' ? picked.length >= Math.max(min, 1) && picked.length <= max : true;
@@ -207,7 +191,7 @@ export function Play({ game: g, moves, layout, act, undo, quit }: Props) {
       </main>
       {open === 'players' && <Players g={g} act={act} onClose={() => setOpen(null)} />}
       {open === 'book' && <RoleBook onClose={() => setOpen(null)} />}
-      {open === 'quit' && <Dialog title="Start a new game?" onClose={() => setOpen(null)}><p>This game will be cleared. Your players, roles and rules are kept.</p><div className="btns"><button type="button" onClick={() => setOpen(null)}>Keep playing</button><button type="button" className="go" onClick={quit}>New game</button></div></Dialog>}
+      {open === 'quit' && <Dialog title="Start a new game?" onClose={() => setOpen(null)}><p>{g.phase === 'over' && kept !== 'saving' && kept !== 'failed' ? 'This game is saved in Past games.' : 'This game will be cleared and won’t be saved.'} Your players, roles and rules are kept.</p><div className="btns"><button type="button" onClick={() => setOpen(null)}>Keep playing</button><button type="button" className="go" onClick={quit}>New game</button></div></Dialog>}
       {cover && <Cover night={dark} timer={g.phase === 'day' ? timer : null} title={g.phase === 'night' ? 'The village is sleeping' : `Day ${g.night}`} onOpen={() => setCover(false)} />}
     </div>
   );
@@ -261,16 +245,14 @@ function Players({ g, act, onClose }: { g: Game; act: (a: Action) => string | nu
   );
 }
 
-function Ending({ g, onNew }: { g: Game; onNew: () => void }) {
-  const e = ENDING[g.result!.side], win = g.result!.winners.map(i => byId(g, i)), [copied, setCopied] = useState('');
-  const chapters: { title: string; lines: string[] }[] = [];
-  g.log.forEach(l => { const title = `${l.time === 'night' ? 'Night' : 'Day'} ${l.n}`; if (chapters.at(-1)?.title !== title) chapters.push({ title, lines: [] }); chapters.at(-1)!.lines.push(l.text); });
-  const copy = () => navigator.clipboard.writeText([e.title, e.text, ...chapters.flatMap(c => ['', c.title, ...c.lines])].join('\n')).then(() => setCopied('Copied'), () => setCopied('Couldn’t copy'));
+function Ending({ g, kept, onWatch, onNew }: { g: Game; kept: Kept; onWatch: () => void; onNew: () => void }) {
+  const side = g.result!.side, e = ENDING[side], win = g.result!.winners.map(i => byId(g, i)), story = chapters(g.log);
   return <>
     <h2>{e.title}</h2><Say>{e.text}</Say>
     <ul className="winners">{win.map(p => <li key={p.id}><Character role={p.role} mood={p.alive ? 'awake' : 'ghost'} color={p.color} />{p.name}</li>)}</ul>
-    <div className="recap"><h3>The story</h3>{chapters.map(c => <section key={c.title}><h4>{c.title}</h4>{c.lines.map((l, i) => <p key={i}>{l}</p>)}</section>)}</div>
-    <div className="btns"><button type="button" onClick={copy}>{copied || 'Copy the story'}</button><button type="button" className="go" onClick={onNew}>New game</button></div>
+    <div className="recap"><h3>The story</h3><Story story={story} /></div>
+    <p className={`note${kept === 'failed' ? ' stop' : ' no'}`} role="status">{kept === 'failed' ? 'This browser couldn’t save the game. Copy the story to keep it.' : kept === 'shared' ? 'Saved to Past games and shared with your group.' : kept === 'later' ? 'Saved to Past games. Your group will see it once you start a new game.' : kept === 'saved' ? 'Saved to Past games on this device.' : 'Saving…'}</p>
+    <div className="btns"><button type="button" onClick={onWatch}>Watch it back</button><CopyStory side={side} story={story} /><button type="button" className="go" onClick={onNew}>New game</button></div>
   </>;
 }
 
