@@ -19,7 +19,7 @@ export function Reveal({ deal: { saved, seen }, onSeen, onStart, onCancel }: { d
       <header className="top"><h1>Show the roles</h1><button type="button" onClick={() => (seen.length ? setAsk(true) : onCancel())}>Back to setup</button></header>
       <main className="roles"><section className="card">
         <h2>{left ? 'Who’s at the screen?' : 'Everyone knows their role'}</h2>
-        <p>{left ? 'Call players up one at a time and tap their name. Nobody’s role shows until the button is held.' : 'Turn the screen so only you can see it. The next screen shows everyone’s role.'}</p>
+        <p>{left ? 'Call players up one at a time and tap their name. Nobody’s role shows until the button is held.' : 'The game starts with roles hidden. Tap Show roles, or press H, once only you can see the screen.'}</p>
         <ul className="callup">{seats.map(x => { const ok = seen.includes(x.id); return <li key={x.id}><button type="button" className={ok ? 'now' : ''} onClick={() => setWho(x.id)}><strong>{x.name}</strong><small>{ok ? 'Has seen it' : 'Not yet'}</small></button></li>; })}</ul>
         <button type="button" className={left ? '' : 'go'} onClick={onStart}>{left ? `Begin now (${left} ${left === 1 ? 'hasn’t' : 'haven’t'} seen their role)` : 'Begin night one'}</button>
       </section></main>

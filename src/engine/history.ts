@@ -1,6 +1,6 @@
 import { ENDING, nightfall } from './script';
 import { ROLES, ROLE_IDS, type RoleId } from './roles';
-import { DEFAULT_OPTIONS, apply, isWolf, newGame, play, step, type Action, type Cause, type Config, type Deck, type Game, type LogEntry, type Options, type Result, type Seat, type Step } from './game';
+import { DEFAULT_OPTIONS, apply, cheering, isWolf, newGame, play, step, type Action, type Cause, type Config, type Deck, type Game, type LogEntry, type Options, type Result, type Seat, type Step } from './game';
 
 export const LAYOUTS = ['oval', 'round', 'long'] as const;
 export type Layout = (typeof LAYOUTS)[number];
@@ -45,7 +45,7 @@ export function makeRecord(id: string, startedAt: number, endedAt: number, layou
 
 // ---------- Replay ----------
 
-export interface Frame { game: Game; title: string; lines: string[]; acting?: Step }
+export interface Frame { game: Game; title: string; lines: string[]; acting?: Step; cheer?: string[] }
 const titleOf = (g: Game) => (g.phase === 'over' ? 'The end' : g.phase === 'dawn' ? `Dawn of day ${g.night}` : g.phase === 'dusk' ? `Evening of day ${g.night}` : `${g.phase === 'night' ? 'Night' : 'Day'} ${g.night}`);
 
 /** Scenes for watching a game back, or null if today's rules no longer play it out the same way. */
@@ -59,7 +59,7 @@ export function frames(r: GameRecord): Frame[] | null {
     const g = newGame(r.config), out: Frame[] = [{ game: shot(g), title: 'Night 1', lines: [nightfall(g)] }];
     if (g.phase === 'dawn') out.push({ game: shot(g), title: titleOf(g), lines: g.log.map(l => l.text) });
     for (const a of r.actions) {
-      const from = g.log.length, was = g.phase, acting = step(g);
+      const from = g.log.length, was = g.phase, acting = step(g), cheer = cheering(g, a);
       let split = from;
       if (was === 'night' && g.at === g.steps.length - 1) {
         // The last choice of the night also triggers dawn. Show the choice first, then the sunrise.
@@ -73,7 +73,7 @@ export function frames(r: GameRecord): Frame[] | null {
       const lines = g.log.slice(split).map(l => l.text);
       if (g.phase === 'over') lines.push(ENDING[g.result!.side].title + '.', ENDING[g.result!.side].text);
       else if (g.phase === 'night' && was !== 'night') lines.push(nightfall(g));
-      if (lines.length) out.push({ game: shot(g), title: titleOf(g), lines, acting: g.phase === 'night' && was === 'night' ? acting : undefined });
+      if (lines.length) out.push({ game: shot(g), title: titleOf(g), lines, cheer, acting: g.phase === 'night' && was === 'night' ? acting : undefined });
     }
     return out;
   } catch { return null; }

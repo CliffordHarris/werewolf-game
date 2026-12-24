@@ -511,3 +511,16 @@ export function play(config: Config, actions: Action[]): Game {
   actions.forEach(a => apply(g, a));
   return g;
 }
+
+/**
+ * Who jumps for joy after this vote: everyone still in the game when the village executes a werewolf,
+ * or the living werewolves when one of them is voted on and spared.
+ */
+export function cheering(g: Game, a: Action): string[] {
+  const target = a.t === 'vote' ? g.accused?.target : a.t === 'point' ? Object.entries(a.tally).sort((x, y) => y[1] - x[1])[0]?.[0] : undefined;
+  if (!target || !isWolf(byId(g, target))) return [];
+  const after = structuredClone(g);
+  try { apply(after, a); } catch { return []; }
+  const alive = after.players.filter(p => p.alive);
+  return (byId(after, target).alive ? (a.t === 'vote' ? alive.filter(isWolf) : []) : alive).map(p => p.id);
+}

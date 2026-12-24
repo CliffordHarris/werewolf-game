@@ -43,7 +43,7 @@ export function Replay({ record: r, onClose, share }: { record: GameRecord; onCl
       </header>
       {f ? (
         <main className="cols">
-          <Stage seats={f.game.players.map(p => seatView(f.game, p, f.acting))} night={dark} layout={r.layout} you={false} />
+          <Stage seats={f.game.players.map(p => ({ ...seatView(f.game, p, f.acting), jump: f.cheer?.includes(p.id) }))} night={dark} layout={r.layout} you={false} />
           <div className="card">
             <p className="when">{when(r.endedAt)}</p>
             <div className="scene-text" aria-live={playing ? 'off' : 'polite'}>{f.lines.map((l, k) => <p key={`${i}-${k}`} className="say">{l}</p>)}</div>

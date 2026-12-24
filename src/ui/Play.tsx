@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ROLES, ROLE_IDS, type RoleId } from '../engine/roles';
-import { accuseBlocked, answer, blocked, byId, dying, forcedVote, range, shotBlocked, step, tally, voters, type Action, type Game } from '../engine/game';
+import { cheering, accuseBlocked, answer, blocked, byId, dying, forcedVote, range, shotBlocked, step, tally, voters, type Action, type Game } from '../engine/game';
 import { ENDING, announce, nightfall, script, sunrise } from '../engine/script';
 import { Character, Html, MARKS, Scene, Stage, useTall, type Mark, type SeatView } from './Stage';
 import { Dialog } from './Dialog';
 import { RoleBook } from './RoleBook';
 import { clock } from './Setup';
 import { useTimer, type Timer } from './useTimer';
-import { awake, seatView, statusMarks } from './seats';
+import { awake, maskedView, seatView, statusMarks } from './seats';
 import { CopyStory, Story } from './Story';
 import { chapters } from '../engine/history';
 import { setSound, sound, soundOn } from './sound';
-import type { Layout } from './store';
+import { useStored, type Layout } from './store';
 
 export type Kept = 'saving' | 'saved' | 'later' | 'shared' | 'failed';
 interface Props { kept: Kept; onWatch: () => void; game: Game; moves: number; layout: Layout; act: (a: Action) => string | null; undo: () => void; quit: () => void }
@@ -28,6 +28,15 @@ export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }:
   const [open, setOpen] = useState<'players' | 'book' | 'quit' | null>(null);
   const [cover, setCover] = useState(false);
   const [snd, setSnd] = useState(soundOn());
+  // Stays on through a refresh, so reloading the page never shows roles by surprise.
+  const [hide, setHide] = useStored<boolean | null>('mk-hide', () => null), masked = !!hide && g.phase !== 'over';
+  const [joy, setJoy] = useState<{ ids: string[]; at: number } | null>(null);
+  useEffect(() => { if (!joy) return; const t = setTimeout(() => setJoy(null), 2800); return () => clearTimeout(t); }, [joy]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key.toLowerCase() !== 'h' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return; setHide(h => (h ? null : true)); };
+    addEventListener('keydown', key);
+    return () => removeEventListener('keydown', key);
+  }, [setHide]);
   const card = useRef<HTMLDivElement>(null);
 
   // Every action starts the next step with a clean slate.
@@ -51,8 +60,9 @@ export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }:
   useEffect(() => { if (inTalk ? !day.running && day.left === o.dayTime : day.running) day.toggle(); /* the clock runs only while people talk */ }, [inTalk, g.night]); // eslint-disable-line
 
   const go = (a: Action) => {
-    const was = g.phase, why = act(a);
+    const was = g.phase, cheer = cheering(g, a), why = act(a);
     if (why) { const f = { ...a, force: true } as Action; setMsg({ text: why, force: a.t === 'pick' || a.t === 'witch' || a.t === 'hunter' || a.t === 'accuse' ? f : undefined }); return; }
+    if (cheer.length) setJoy({ ids: cheer, at: moves + 1 });
     if (a.t === 'sleep' || (a.t === 'continue' && was === 'dusk' && !g.result)) sound('howl');
     else if (a.t === 'continue' && g.result) sound('cheer');
     else if (was === 'night' && g.at === g.steps.length - 1) sound('rooster');
@@ -85,14 +95,16 @@ export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }:
 
   // ---------- What each seat shows ----------
   const marks = (id: string): Mark[] => {
-    const p = byId(g, id), out = statusMarks(g, id);
-    if (g.accused && voters(g).includes(p)) out.unshift(forcedVote(p) ?? picked.includes(id) ? 'yes' : 'no');
+    const p = byId(g, id), out = masked ? maskedView(g, p).marks! : statusMarks(g, id);
+    if (g.accused && voters(g).includes(p)) out.unshift((masked ? null : forcedVote(p)) ?? picked.includes(id) ? 'yes' : 'no');
     if (g.phase === 'day' && !g.accused && o.vote === 'thumbs' && picked[1] === id) out.unshift('accused');
     return out;
   };
+  // With roles hidden, only a cheer the whole village is in on may show.
+  const cheerSafe = !masked || (g.phase === 'dusk' && o.reveal !== 'none');
   const views: SeatView[] = g.players.map(p => ({
-    ...seatView(g, p, s),
-    marks: marks(p.id), on: picked.includes(p.id) && !g.accused, dim: p.alive && !awake(g, p, s) && choosing && !picked.includes(p.id) && !!reason(p.id) && !g.accused || (g.phase === 'day' && !g.accused && p.alive && !picked.includes(p.id) && !!reason(p.id)), count: counts[p.id],
+    ...(masked ? maskedView(g, p) : seatView(g, p, s)), jump: joy?.at === moves && joy.ids.includes(p.id) && cheerSafe,
+    marks: marks(p.id), on: picked.includes(p.id) && !g.accused, dim: !masked && (p.alive && !awake(g, p, s) && choosing && !picked.includes(p.id) && !!reason(p.id) && !g.accused || (g.phase === 'day' && !g.accused && p.alive && !picked.includes(p.id) && !!reason(p.id))), count: counts[p.id],
   }));
 
   // ---------- The card ----------
@@ -108,16 +120,16 @@ export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }:
       {g.at === 0 && <Say>{nightfall(g)}</Say>}
       <h2>{c.title}</h2>
       <Say>{c.say}</Say>
-      {s.kind === 'witch' ? <>
+      {masked ? <Masked show={() => setHide(null)} /> : s.kind === 'witch' ? <>
         <WitchHeal names={doomed.map(nm)} used={g.healUsed} on={heal} at={healAt} setOn={setHeal} setAt={setHealAt} />
         <p className="note">{g.poisonUsed ? 'The deadly potion is used up.' : picked[0] ? <>Poison <strong>{text}</strong> tonight. Tap again to cancel.</> : 'To use the deadly potion, tap a player.'}</p>
       </> : <p className={`note${told ? told.yes ? ' yes' : ' no' : ''}`} aria-live="polite">{told ? told.text : c.note}</p>}
       {wolves && <Clock timer={timer} total={o.wolfTime} done="Time’s up. You may call off the hunt." />}
-      {s.kind === 'fake' && <span className="wait" key={moves} aria-hidden="true"><i /></span>}
-      {msg && <Broken msg={msg} go={go} />}
+      {s.kind === 'fake' && !masked && <span className="wait" key={moves} aria-hidden="true"><i /></span>}
+      {msg && <Broken msg={masked ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
       <div className="btns">
         {s.kind === 'pick' && min === 0 && !picked.length && <button type="button" onClick={() => go({ t: 'pick', ids: [] })}>{s.role === 'pack' ? 'No victim' : 'Not tonight'}</button>}
-        <button type="button" className="go" disabled={!ready} onClick={fire}>{s.kind === 'pick' || s.kind === 'identify' ? (picked.length ? `Confirm ${text}` : max > 1 ? `Choose ${max} players` : 'Choose a player') : s.kind === 'witch' && !heal && !picked[0] ? 'No potion tonight' : g.at === g.steps.length - 1 ? 'Finish the night' : 'Next'}</button>
+        <button type="button" className="go" disabled={!ready} onClick={fire}>{s.kind === 'pick' || s.kind === 'identify' ? (picked.length ? (masked ? 'Confirm' : `Confirm ${text}`) : max > 1 ? `Choose ${max} players` : 'Choose a player') : s.kind === 'witch' && !heal && !picked[0] ? 'No potion tonight' : g.at === g.steps.length - 1 ? 'Finish the night' : 'Next'}</button>
       </div>
       {c.then && <p className="then">Then say: “{c.then}”</p>}
     </>;
@@ -126,7 +138,7 @@ export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }:
     {g.phase === 'dawn' && <Say>{sunrise(g)} {announce(g).join(' ')}</Say>}
     <Say>{nm(hunter)}, you may take one player with you. Point now.</Say>
     <p className="note">{picked[0] ? `${nm(picked[0])} will be shot.` : 'Tap the Hunter’s target. No discussion allowed.'}</p>
-    {msg && <Broken msg={msg} go={go} />}
+    {msg && <Broken msg={masked ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
     <div className="btns"><button type="button" onClick={() => go({ t: 'hunter' })}>Hold fire</button><button type="button" className="go" disabled={!picked[0]} onClick={() => go({ t: 'hunter', id: picked[0] })}>{picked[0] ? `Shoot ${nm(picked[0])}` : 'Choose a target'}</button></div>
   </>;
   else if (g.phase === 'dawn' || g.phase === 'dusk') {
@@ -135,7 +147,7 @@ export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }:
       <h2>{dawn ? `Dawn of day ${g.night}` : g.news.length || g.princeSaved ? 'The village has spoken' : 'Evening'}</h2>
       {dawn && <Say>{sunrise(g)}</Say>}
       {announce(g).map(x => <Say key={x}>{x}</Say>)}
-      <details className="note"><summary>What happened (private)</summary><ul>{why.map((l, i) => <li key={i}>{l.text}</li>)}</ul></details>
+      {!masked && <details className="note"><summary>What happened (private)</summary><ul>{why.map((l, i) => <li key={i}>{l.text}</li>)}</ul></details>}
       {g.parity ? <><p className="note yes">The werewolves now equal or outnumber everyone else. You can call the game for them, or play on.</p>
         <div className="btns"><button type="button" onClick={() => go({ t: 'parity', end: false })}>Play on</button><button type="button" className="go" onClick={() => go({ t: 'parity', end: true })}>Werewolves win</button></div></>
         : <div className="btns"><button type="button" className="go" onClick={() => go({ t: 'continue' })}>{g.result ? 'See who won' : dawn ? 'Start the day' : 'Night falls'}</button></div>}
@@ -148,8 +160,8 @@ export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }:
       <Clock timer={timer} total={o.defenceTime} done="Time to vote." />
       <Say>On three, raise your hand to execute {t}. One, two, three!</Say>
       <div className="votes"><strong>{r.votes}</strong><span>to execute. Needs {r.needed} of {r.total}.</span></div>
-      <p className="note">Tap everyone with a hand up. No hand means spare.{mayor ? ` ${mayor.name} is the Mayor and counts twice.` : ''}</p>
-      {msg && <Broken msg={msg} go={go} />}
+      <p className="note">Tap everyone with a hand up. No hand means spare.{mayor && !masked ? ` ${mayor.name} is the Mayor and counts twice.` : ''}</p>
+      {msg && <Broken msg={masked ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
       <div className="btns"><button type="button" className="go" onClick={() => go({ t: 'vote', yes: picked })}>{r.votes >= r.needed ? `Execute ${t}` : `Spare ${t}`}</button></div>
     </>;
   } else {
@@ -158,9 +170,9 @@ export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }:
       <h2>Day {g.night}</h2>
       <Clock timer={timer} total={o.dayTime} done="The sun is setting. Time to decide." big />
       {(g.silenced || g.exiled) && <p className="note">{[g.silenced && `${nm(g.silenced)} may not speak.`, g.exiled && `${nm(g.exiled)} is away and can’t vote or be chosen.`].filter(Boolean).join(' ')}</p>}
-      {point ? <><Say>One, two, three, point!</Say><p className="note">Tap a player once for every finger pointing at them. {total} of {max} counted.{voters(g).some(p => p.role === 'mayor') ? ' Count the Mayor’s finger twice.' : ''}</p></>
+      {point ? <><Say>One, two, three, point!</Say><p className="note">Tap a player once for every finger pointing at them. {total} of {max} counted.{!masked && voters(g).some(p => p.role === 'mayor') ? ' Count the Mayor’s finger twice.' : ''}</p></>
         : <ol className="accuse">{[['', 'Tap whoever is accusing'], ['accuses', 'tap the accused'], ['seconded by', 'tap who agrees']].map(([l, ask], i) => <li key={ask} className={picked.length === i ? 'now' : ''}>{l && <span>{l}</span>}<strong>{picked[i] ? nm(picked[i]) : picked.length === i ? ask : '…'}</strong></li>)}</ol>}
-      {msg && <Broken msg={msg} go={go} />}
+      {msg && <Broken msg={masked ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
       <div className="btns">
         {!picked.length && !total && <button type="button" onClick={() => go({ t: 'sleep' })}>Nobody today, night falls</button>}
         {point && !!total && <button type="button" onClick={() => setCounts({})}>Recount</button>}
@@ -177,11 +189,12 @@ export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }:
         <h1>{g.phase === 'over' ? 'The end' : g.phase === 'night' ? `Night ${g.night}` : `Day ${g.night}`}</h1>
         {s && <ol className="steps" aria-label="Night order">{g.steps.map((x, i) => <li key={i} className={i < g.at ? 'done' : i === g.at ? 'now' : ''} aria-current={i === g.at ? 'step' : undefined} ref={i === g.at ? scrollTo : undefined}>{x.kind === 'identify' ? `Find ${ROLES[x.role as RoleId].name}` : x.role === 'pack' ? 'Werewolves' : x.role === 'lovers' ? 'Lovers' : ROLES[x.role].name}</li>)}</ol>}
         <div className="tools">
-          <button type="button" disabled={!moves} onClick={undo}>Undo</button>
-          <button type="button" onClick={() => setOpen('players')}>Players</button>
+          <button type="button" disabled={!moves} onClick={() => { setJoy(null); undo(); }}>Undo</button>
+          <button type="button" disabled={masked} title={masked ? 'Show roles first' : undefined} onClick={() => setOpen('players')}>Players</button>
           <button type="button" onClick={() => setOpen('book')}>Roles</button>
           <button type="button" aria-pressed={snd} onClick={() => { setSound(!snd); setSnd(!snd); }}>{snd ? 'Sound on' : 'Sound off'}</button>
           <button type="button" onClick={() => setOpen('quit')}>New game</button>
+          {g.phase !== 'over' && <button type="button" className={hide ? 'now hide' : 'hide'} aria-pressed={!!hide} title="Shortcut: H" onClick={() => setHide(h => (h ? null : true))}>{hide ? 'Show roles' : 'Hide roles'}</button>}
           <button type="button" className="hide" onClick={() => setCover(true)}>Hide screen</button>
         </div>
       </header>
@@ -199,6 +212,7 @@ export function Play({ kept, onWatch, game: g, moves, layout, act, undo, quit }:
 
 const scrollTo = (el: HTMLElement | null) => { const p = el?.parentElement; if (el && p) p.scrollLeft = el.offsetLeft - p.clientWidth / 2 + el.clientWidth / 2; };
 const Say = ({ children }: { children: ReactNode }) => <p className="say">“{children}”</p>;
+const Masked = ({ show }: { show: () => void }) => <div className="note"><p>Private notes and answers are hidden.</p><button type="button" onClick={show}>Show roles</button></div>;
 const Broken = ({ msg, go }: { msg: { text: string; force?: Action }; go: (a: Action) => void }) => (
   <div className="note stop" role="alert"><p>{msg.text}</p>{msg.force && <button type="button" onClick={() => go(msg.force!)}>Allow it anyway</button>}</div>
 );

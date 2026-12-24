@@ -7,7 +7,7 @@ import { Character, Stage, type SeatView } from './Stage';
 import { RoleBook, signed } from './RoleBook';
 import { Dialog } from './Dialog';
 import { Reveal, type Deal } from './Reveal';
-import { COLORS, freshSetup, makeSeat, useStored, type Layout, type Saved, type Setup as SetupState, type Village } from './store';
+import { COLORS, freshSetup, makeSeat, save, useStored, type Layout, type Saved, type Setup as SetupState, type Village } from './store';
 
 const TABS = ['Players', 'Roles', 'Rules'] as const;
 const MAX = 30;
@@ -53,7 +53,7 @@ export function Setup({ onStart, onHistory }: { onStart: (s: Saved) => void; onH
   const views = (known: boolean): SeatView[] => s.seats.map(x => ({ id: x.id, name: x.name, color: x.color, role: known ? x.role ?? null : null, mood: 'awake', label: known && x.role ? `${x.name}, ${ROLES[x.role].name}` : x.name }));
   const editing = s.seats.find(x => x.id === edit);
 
-  if (deal) return <Reveal deal={deal} onSeen={id => setDeal(d => d && { ...d, seen: [...new Set([...d.seen, id])] })} onCancel={() => setDeal(null)} onStart={() => { setDeal(null); onStart(deal.saved); }} />;
+  if (deal) return <Reveal deal={deal} onSeen={id => setDeal(d => d && { ...d, seen: [...new Set([...d.seen, id])] })} onCancel={() => setDeal(null)} onStart={() => { setDeal(null); save('mk-hide', true); onStart(deal.saved); }} />;
   return (
     <div className="setup">
       <header className="top">

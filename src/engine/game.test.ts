@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_OPTIONS, accuseBlocked, answer, apply, blocked, byId, dying, living, newGame, play, range, step, tally, voters, type Action, type Config, type Game, type Options, type StepRole } from './game';
+import { DEFAULT_OPTIONS, accuseBlocked, answer, apply, blocked, byId, cheering, dying, living, newGame, play, range, step, tally, voters, type Action, type Config, type Game, type Options, type StepRole } from './game';
 import { ROLES, ROLE_IDS, type RoleId } from './roles';
 import { addBlocked, addRole, balance, deckSize, maxWolves, nameWarnings, packSize, preset, warnings, type Preset } from './setup';
 
@@ -376,5 +376,20 @@ describe('whole games', () => {
       expect(g.result).toBeDefined();
       expect(play(c, done)).toEqual(g);
     }
+  });
+});
+
+describe('cheering', () => {
+  const day = () => { const g = newGame(cfg(['werewolf', 'werewolf', 'seer', 'lycan', 'villager', 'villager', 'villager', 'villager'])); Object.assign(g, { phase: 'day', steps: [], at: 0 }); return g; };
+  const trial = (g: Game, target: string) => apply(g, { t: 'accuse', by: 'p4', target, second: 'p5' });
+  const most = ['p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
+  it('everyone left jumps when a werewolf is executed', () => { const g = day(); trial(g, 'p0'); expect(cheering(g, { t: 'vote', yes: most })).toEqual(['p1', ...most]); expect(byId(g, 'p0').alive).toBe(true); });
+  it('the werewolves jump when one of them is spared', () => { const g = day(); trial(g, 'p0'); expect(cheering(g, { t: 'vote', yes: ['p4'] })).toEqual(['p0', 'p1']); });
+  it('nobody jumps for a villager, or a Lycan, either way', () => { for (const t of ['p6', 'p3']) for (const yes of [most, []]) { const g = day(); trial(g, t); expect(cheering(g, { t: 'vote', yes })).toEqual([]); } });
+  it('works for pointing votes, and ignores a tie', () => {
+    const g = day(); g.config.options.vote = 'pointing';
+    expect(cheering(g, { t: 'point', tally: { p0: 5, p4: 1 } })).toHaveLength(7);
+    expect(cheering(g, { t: 'point', tally: { p0: 2, p4: 2 } })).toEqual([]);
+    expect(cheering(g, { t: 'sleep' })).toEqual([]);
   });
 });

@@ -27,7 +27,7 @@ export const Character = ({ role, mood, color }: { role: RoleId | null; mood?: M
 
 export interface SeatView {
   id: string; name: string; color: string; role: RoleId | null; mood: Mood; label: string;
-  marks?: Mark[]; dim?: boolean; on?: boolean; away?: boolean; count?: number; locked?: boolean;
+  marks?: Mark[]; dim?: boolean; on?: boolean; away?: boolean; count?: number; locked?: boolean; jump?: boolean;
 }
 
 const SHAPES: Record<Layout, { rx: number; ry: number; e: number }> = { oval: { rx: 41, ry: 29, e: 1 }, round: { rx: 30, ry: 31, e: 1 }, long: { rx: 42, ry: 24, e: .5 } };
@@ -99,7 +99,7 @@ export function Stage({ seats, night, layout, onTap, onMove, you = true }: Props
       {seats.map((s, i) => {
         const held = drag?.id === s.id && drag.moved, p = held ? drag : at[i];
         return (
-          <button key={s.id} type="button" className={`seat${s.dim ? ' dim' : ''}${s.on ? ' on' : ''}${s.away ? ' gone' : ''}${held ? ' held' : ''}${onMove ? ' movable' : ''}`}
+          <button key={s.id} type="button" className={`seat${s.dim ? ' dim' : ''}${s.on ? ' on' : ''}${s.away ? ' gone' : ''}${s.jump ? ' jump' : ''}${held ? ' held' : ''}${onMove ? ' movable' : ''}`}
             style={{ left: `${p.x}%`, top: `${p.y}%`, zIndex: held ? 200 : Math.round(p.y) }}
             aria-label={[s.label, ...(s.marks ?? []).map(m => MARKS[m].label)].join(', ')} aria-pressed={onTap && !onMove ? !!s.on : undefined}
             onPointerDown={e => down(e, s.id)} onPointerMove={move} onPointerCancel={() => setDrag(null)}
