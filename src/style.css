@@ -142,7 +142,7 @@ dialog.wide{width:min(1180px,calc(100vw - 24px))}dialog::backdrop{background:rgb
 .callup{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .callup button{position:relative;overflow:hidden;width:100%;min-height:72px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
 .callup strong,.callup small{position:relative;display:block;overflow-wrap:anywhere}
-.callup button::before{content:'';position:absolute;inset:0;background:var(--red);transform:scaleX(0);transform-origin:left}.callup .filling::before{transform:none;transition:transform 2s linear}
+.callup button::before{content:'';position:absolute;inset:0;background:var(--red);transform:scaleX(0);transform-origin:left}.callup .filling::before{transform:none;transition:transform 1s linear}
 .unveil{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:16px;background:#1a1022b3;pointer-events:none}
 .secret{width:min(820px,100%);grid-template-columns:minmax(120px,260px) minmax(0,1fr);gap:24px;align-items:center;min-height:320px}.secret h2{font-size:clamp(38px,7vw,64px);margin-bottom:8px}.secret p{font-size:20px;margin:8px 0 14px}
 @media(max-width:600px){.secret{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:10px}.secret .art{width:170px}}
