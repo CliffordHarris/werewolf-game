@@ -162,9 +162,9 @@ export function Play({ game: g, moves, layout, act, undo, quit }: Props) {
       <h2>{t} stands accused</h2>
       <Say>{t}, defend yourself.</Say>
       <Clock timer={timer} total={o.defenceTime} done="Time to vote." />
-      <Say>One, two, three, vote! Thumbs down to execute.</Say>
+      <Say>On three, raise your hand to execute {t}. One, two, three!</Say>
       <div className="votes"><strong>{r.votes}</strong><span>to execute. Needs {r.needed} of {r.total}.</span></div>
-      <p className="note">Tap everyone with a thumb down.{mayor ? ` ${mayor.name} is the Mayor and counts twice.` : ''}</p>
+      <p className="note">Tap everyone with a hand up. No hand means spare.{mayor ? ` ${mayor.name} is the Mayor and counts twice.` : ''}</p>
       {msg && <Broken msg={msg} go={go} />}
       <div className="btns"><button type="button" className="go" onClick={() => go({ t: 'vote', yes: picked })}>{r.votes >= r.needed ? `Execute ${t}` : `Spare ${t}`}</button></div>
     </>;

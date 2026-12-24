@@ -5,6 +5,7 @@ export interface Options {
   reveal: 'role' | 'side' | 'none';
   firstNightKill: boolean;
   seerFirstNight: boolean;
+  /** 'thumbs' is a vote by raised hands. The old name stays so saved games still load. */
   vote: 'thumbs' | 'pointing';
   /** House rule: end the game as soon as every living player is in the cult. */
   cultEnds: boolean;
@@ -332,7 +333,7 @@ function finish(g: Game, side: Result['side']) {
 export const voters = (g: Game) => living(g).filter(p => p.id !== g.exiled);
 export const forcedVote = (p: Player): boolean | null => (p.role === 'idiot' ? true : p.role === 'pacifist' ? false : null);
 const weight = (p: Player) => (p.role === 'mayor' ? 2 : 1);
-/** Adds up thumbs-down votes, including the Mayor's double and the two locked votes. */
+/** Adds up votes to execute, including the Mayor's double and the two locked votes. */
 export function tally(g: Game, yes: string[]) {
   const all = voters(g), sum = (ps: Player[]) => ps.reduce((n, p) => n + weight(p), 0);
   const total = sum(all), votes = sum(all.filter(p => forcedVote(p) ?? yes.includes(p.id)));

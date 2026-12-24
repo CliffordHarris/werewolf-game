@@ -110,7 +110,7 @@ export function Setup({ onStart }: { onStart: (s: Saved) => void }) {
             {s.assign === 'now' && <div className="line"><button type="button" onClick={deal}>Deal at random</button><button type="button" onClick={() => set(o => ({ ...o, seats: o.seats.map(x => ({ ...x, role: null })) }))}>Clear cards</button></div>}
             {overdealt && <p className="note stop">Some players hold cards that aren’t in this game. Clear the cards or deal again.</p>}
             <Pick label="When someone dies, reveal" value={s.options.reveal} options={[['role', 'Their role'], ['side', 'Werewolf or not'], ['none', 'Nothing']]} onChange={v => opt('reveal', v)} hint={s.options.reveal === 'role' ? undefined : 'Dead roles are still called at night, so nobody can tell who died.'} />
-            <Pick label="Voting" value={s.options.vote} options={[['thumbs', 'Accuse, then thumbs'], ['pointing', 'Everyone points']]} onChange={v => opt('vote', v)} />
+            <Pick label="Voting" value={s.options.vote} options={[['thumbs', 'Accuse, then raise hands'], ['pointing', 'Everyone points']]} onChange={v => opt('vote', v)} />
             <Pick label="First night" value={s.options.firstNightKill ? 'kill' : 'meet'} options={[['meet', 'Pack only meets'], ['kill', 'Pack takes a victim']]} onChange={v => opt('firstNightKill', v === 'kill')} />
             <Toggle label="Seer checks someone on night one" on={s.options.seerFirstNight} onChange={v => opt('seerFirstNight', v)} />
             {!!s.deck.cultleader && <Toggle label="End the game when everyone is in the cult" on={s.options.cultEnds} onChange={v => opt('cultEnds', v)} />}

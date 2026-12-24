@@ -18,8 +18,8 @@ export const MARKS = {
   wound: { label: 'Wounded, dies tomorrow night', svg: icon('<g transform="rotate(-35)"><rect x="-27" y="-12" width="54" height="24" rx="11" fill="#ffd9ae"/><rect x="-9" y="-12" width="18" height="24" fill="#ffb98a" stroke-width="4"/></g>') },
   wolf: { label: 'Turned werewolf', svg: icon('<circle r="25" fill="#c9d2de"/><ellipse cx="0" cy="7" rx="10" ry="8" fill="#1a1022"/><g fill="#1a1022" stroke-width="3"><circle cx="-12" cy="-5" r="3"/><circle cx="-4" cy="-12" r="3"/><circle cx="5" cy="-12" r="3"/><circle cx="13" cy="-5" r="3"/></g>') },
   accused: { label: 'Accused', svg: icon('<circle r="25" fill="#ffc928"/><path d="M0-13v14M0 12v1" fill="none" stroke-width="8"/>') },
-  yes: { label: 'Votes to execute', svg: icon('<circle r="26" fill="#ff4d5a"/><path d="M-13-13h7v16h-7zM-6-13h14q6 0 5 6l-2 9h-8l2 10q0 6-5 4l-6-13z" fill="#fff" stroke-width="4"/>') },
-  no: { label: 'Votes to spare', svg: icon('<circle r="26" fill="#8fe3a8"/><path d="M-13 13h7v-16h-7zM-6 13h14q6 0 5-6l-2-9h-8l2-10q0-6-5-4l-6 13z" fill="#fff" stroke-width="4"/>') },
+  yes: { label: 'Votes to execute', svg: icon('<circle r="26" fill="#ff4d5a"/><path d="M-13 4V-9a3 3 0 0 1 6 0V-13a3 3 0 0 1 6 0V-11a3 3 0 0 1 6 0V3l4-5a3 3 0 0 1 5 4l-7 11q-3 5-10 5q-10 0-10-14z" fill="#fff" stroke-width="4"/>') },
+  no: { label: 'Votes to spare', svg: icon('<circle r="26" fill="#8fe3a8"/><path d="M-11 0h22" fill="none" stroke-width="8"/>') },
 };
 export type Mark = keyof typeof MARKS;
 export const Html = ({ svg, className }: { svg: string; className?: string }) => <span className={className} dangerouslySetInnerHTML={{ __html: svg }} />;
