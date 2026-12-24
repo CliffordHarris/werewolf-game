@@ -12,6 +12,10 @@ export function awake(g: Game, p: Player, s: Step | undefined): boolean {
   return p.role === s.role;
 }
 
+/** Whose turn it is: whoever is awake at night, or by day the accused or the Hunter taking a shot. */
+export const isUp = (g: Game, p: Player, s: Step | undefined): boolean =>
+  g.phase === 'over' ? false : g.phase === 'night' ? p.alive && awake(g, p, s) : g.hunters.length ? g.hunters[0] === p.id : g.accused?.target === p.id;
+
 /** Everything currently affecting a player. */
 export function statusMarks(g: Game, id: string): Mark[] {
   const t = g.tonight, out: Mark[] = [], p = byId(g, id), night = g.phase === 'night';
@@ -30,12 +34,12 @@ export function statusMarks(g: Game, id: string): Mark[] {
 }
 
 export const seatView = (g: Game, p: Player, s: Step | undefined): SeatView => ({
-  id: p.id, name: p.name, color: p.color, role: p.role, mood: !p.alive ? 'ghost' : awake(g, p, s) ? 'awake' : 'asleep', away: g.exiled === p.id, marks: statusMarks(g, p.id),
+  id: p.id, name: p.name, color: p.color, role: p.role, mood: !p.alive ? 'ghost' : awake(g, p, s) ? 'awake' : 'asleep', away: g.exiled === p.id, up: isUp(g, p, s), marks: statusMarks(g, p.id),
   label: `${p.name}, ${p.role ? ROLES[p.role].name : 'card unknown'}${p.alive ? '' : ', out of the game'}`,
 });
 
 /** The same seat with nothing secret in it. Everyone living looks alike and awake; only what the whole table knows is shown. */
 export function maskedView(g: Game, p: Player): SeatView {
   const day = g.phase !== 'night', known: Mark[] = day ? ['accused', 'mute', 'away'] : [];
-  return { id: p.id, name: p.name, color: p.color, role: null, mood: p.alive ? 'awake' : 'ghost', away: day && g.exiled === p.id, marks: statusMarks(g, p.id).filter(m => known.includes(m)), label: `${p.name}${p.alive ? '' : ', out of the game'}` };
+  return { id: p.id, name: p.name, color: p.color, role: null, mood: p.alive ? 'awake' : 'ghost', away: day && g.exiled === p.id, up: day && isUp(g, p, undefined), marks: statusMarks(g, p.id).filter(m => known.includes(m)), label: `${p.name}${p.alive ? '' : ', out of the game'}` };
 }

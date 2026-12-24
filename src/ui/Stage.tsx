@@ -27,7 +27,7 @@ export const Character = ({ role, mood, color }: { role: RoleId | null; mood?: M
 
 export interface SeatView {
   id: string; name: string; color: string; role: RoleId | null; mood: Mood; label: string;
-  marks?: Mark[]; dim?: boolean; on?: boolean; away?: boolean; count?: number; locked?: boolean; jump?: boolean;
+  marks?: Mark[]; dim?: boolean; on?: boolean; away?: boolean; count?: number; locked?: boolean; up?: boolean; jump?: boolean;
 }
 
 const SHAPES: Record<Layout, { rx: number; ry: number; e: number }> = { oval: { rx: 41, ry: 29, e: 1 }, round: { rx: 30, ry: 31, e: 1 }, long: { rx: 42, ry: 24, e: .5 } };
@@ -94,12 +94,12 @@ export function Stage({ seats, night, layout, onTap, onMove, you = true }: Props
   const skip = useRef(false);
 
   return (
-    <div className={`stage ${layout}`} ref={box} style={{ '--w': `${size}%`, '--f': `${Math.max(11, Math.min(16, size))}px` } as CSSProperties}>
+    <div className={`stage ${layout}${seats.some(s => s.up) ? ' focus' : ''}`} ref={box} style={{ '--w': `${size}%`, '--f': `${Math.max(11, Math.min(16, size))}px` } as CSSProperties}>
       <Scene night={night} tall={tall} layout={layout} />
       {seats.map((s, i) => {
         const held = drag?.id === s.id && drag.moved, p = held ? drag : at[i];
         return (
-          <button key={s.id} type="button" className={`seat${s.dim ? ' dim' : ''}${s.on ? ' on' : ''}${s.away ? ' gone' : ''}${s.jump ? ' jump' : ''}${held ? ' held' : ''}${onMove ? ' movable' : ''}`}
+          <button key={s.id} type="button" className={`seat${s.dim ? ' dim' : ''}${s.on ? ' on' : ''}${s.away ? ' gone' : ''}${s.up ? ' up' : ''}${s.jump ? ' jump' : ''}${held ? ' held' : ''}${onMove ? ' movable' : ''}`}
             style={{ left: `${p.x}%`, top: `${p.y}%`, zIndex: held ? 200 : Math.round(p.y) }}
             aria-label={[s.label, ...(s.marks ?? []).map(m => MARKS[m].label)].join(', ')} aria-pressed={onTap && !onMove ? !!s.on : undefined}
             onPointerDown={e => down(e, s.id)} onPointerMove={move} onPointerCancel={() => setDrag(null)}
@@ -113,7 +113,7 @@ export function Stage({ seats, night, layout, onTap, onMove, you = true }: Props
         );
       })}
       {/* Names sit in their own layer, so a tall hat never covers the name behind it. */}
-      {seats.map((s, i) => { const held = drag?.id === s.id && drag.moved, p = held ? drag : at[i]; return <span key={s.id} aria-hidden="true" className={`seat tag${s.on ? ' on' : ''}${held ? ' held' : ''}`} style={{ left: `${p.x}%`, top: `${p.y}%`, zIndex: held ? 201 : 110 }}><i /><b>{s.name}</b></span>; })}
+      {seats.map((s, i) => { const held = drag?.id === s.id && drag.moved, p = held ? drag : at[i]; return <span key={s.id} aria-hidden="true" className={`seat tag${s.up ? ' up' : ''}${s.on ? ' on' : ''}${held ? ' held' : ''}`} style={{ left: `${p.x}%`, top: `${p.y}%`, zIndex: held ? 201 : 110 }}><i /><b>{s.name}</b></span>; })}
       {you && <span className="you">You</span>}
     </div>
   );
