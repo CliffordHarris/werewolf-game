@@ -16,7 +16,7 @@ export interface Options {
 }
 export const DEFAULT_OPTIONS: Options = {
   reveal: 'role', firstNightKill: false, seerFirstNight: true, vote: 'thumbs', cultEnds: false,
-  dayTime: 600, defenceTime: 30, wolfTime: 60, tone: 'story',
+  dayTime: 300, defenceTime: 30, wolfTime: 60, tone: 'story',
 };
 
 export type Deck = Partial<Record<RoleId, number>>;
