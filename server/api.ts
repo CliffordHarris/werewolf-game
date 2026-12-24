@@ -45,7 +45,8 @@ export async function handle(req: Request, store: Store, { group, narrator }: Co
       const games = await mapAll(ids, async i => ((await store.get(`gone/${i}`)) ? null : await store.get(`games/${i}`, { type: 'json' }) as GameRecord | null));
       return send(200, { games: games.filter(Boolean) });
     }
-    const keys = async (prefix: string) => (await store.list({ prefix })).blobs.map(b => b.key.slice(prefix.length));
+    // Anything that isn't a game id is left out, so one stray entry can't stop every device from syncing.
+    const keys = async (prefix: string) => (await store.list({ prefix })).blobs.map(b => b.key.slice(prefix.length)).filter(i => ID.test(i));
     const [all, gone] = await Promise.all([keys('games/'), keys('gone/')]), dead = new Set(gone);
     return send(200, { games: all.filter(i => !dead.has(i)), gone, narrator: mayDelete });
   }

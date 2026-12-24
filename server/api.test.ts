@@ -48,6 +48,10 @@ describe('group history', () => {
     expect((await ask('POST', 'games', 'x'.repeat(2_000_001))).status).toBe(413);
     expect((await ask('GET', 'games?ids=../x')).status).toBe(400);
   });
+  it('leaves stray entries out of the list', async () => {
+    await post([game('g1')]); await store.set('games/.half-written', 'x'); await store.set('gone/a b', 'x');
+    expect((await ask('GET', 'games')).body).toEqual({ games: ['g1'], gone: [], narrator: false });
+  });
   it('lets only the narrator delete or restore', async () => {
     await post([game('g1')]);
     expect((await ask('DELETE', 'games/g1')).status).toBe(403);
