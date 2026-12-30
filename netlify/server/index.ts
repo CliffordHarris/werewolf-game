@@ -1,5 +1,5 @@
 import { onShutdown, upgradeWebSocket, type Config } from '@netlify/server';
-import { Rooms, sameSite } from '../../server/room';
+import { Rooms, sameSite } from '../../server/room.ts';
 
 // Rooms live in this one instance's memory, so there must never be a second.
 export const config: Config = { path: '/api/room', size: 'small', scale: { max: 1 } };

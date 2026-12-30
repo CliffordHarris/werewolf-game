@@ -1,4 +1,4 @@
-import { PACK, ROLES, ROLE_IDS, type RoleId } from './roles';
+import { PACK, ROLES, ROLE_IDS, type RoleId } from './roles.ts';
 
 export interface Options {
   /** What the village learns when someone dies. */

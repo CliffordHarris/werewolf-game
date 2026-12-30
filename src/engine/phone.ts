@@ -1,6 +1,6 @@
-import { ROLES, type RoleId } from './roles';
-import { ENDING, announce } from './script';
-import { accuseBlocked, answer, apply, awake, blocked, byId, dying, forcedVote, isWolf, living, nameOf, newGame, play, range, shotBlocked, step, voters, type Action, type Config, type Game, type StepRole } from './game';
+import { ROLES, type RoleId } from './roles.ts';
+import { ENDING, announce } from './script.ts';
+import { accuseBlocked, answer, apply, awake, blocked, byId, dying, forcedVote, isWolf, living, nameOf, newGame, play, range, shotBlocked, step, voters, type Action, type Config, type Game, type StepRole } from './game.ts';
 
 /**
  * What each player's phone may show, worked out on the narrator's device. The room passes a player their own view and

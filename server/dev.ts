@@ -5,8 +5,8 @@ import { getStore, type Store } from '@netlify/blobs';
 import { BlobsServer } from '@netlify/blobs/server';
 import type { Plugin } from 'vite';
 import { WebSocketServer } from 'ws';
-import { handle, type Codes } from './api';
-import { Rooms, sameSite } from './room';
+import { handle, type Codes } from './api.ts';
+import { Rooms, sameSite } from './room.ts';
 
 /** Runs the players' room on this computer, next to Vite's own connection. */
 export function serveRooms(http: { on(e: 'upgrade', f: (req: IncomingMessage, socket: Duplex, head: Buffer) => void): unknown; once(e: 'close', f: () => void): unknown }, codes: Codes) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_OPTIONS, blocked, newGame, apply, range, step, voters, type Action, type Config } from './game';
-import { frames, makeBackup, makeRecord, readBackup, stats, type GameRecord } from './history';
-import type { RoleId } from './roles';
+import { DEFAULT_OPTIONS, blocked, newGame, apply, range, step, voters, type Action, type Config } from './game.ts';
+import { frames, makeBackup, makeRecord, readBackup, stats, type GameRecord } from './history.ts';
+import type { RoleId } from './roles.ts';
 
 const NAMES = ['Ana', 'Ben', 'Cy', 'Dee', 'Eli', 'Flo', 'Jo'];
 const config = (known: boolean, extra: Partial<typeof DEFAULT_OPTIONS> = {}): Config => {

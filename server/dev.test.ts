@@ -2,8 +2,8 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
-import { WIRE } from '../src/wire';
-import { serveRooms } from './dev';
+import { WIRE } from '../src/wire.ts';
+import { serveRooms } from './dev.ts';
 
 let http: Server, port: number;
 beforeAll(async () => { http = createServer((_q, r) => r.end('page')); serveRooms(http, { group: 'practice moon', narrator: 'practice wolf' }); await new Promise<void>(d => http.listen(0, '127.0.0.1', d)); port = (http.address() as AddressInfo).port; });

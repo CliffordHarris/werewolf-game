@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { live, type LiveState } from './live';
+import { live, type LiveState } from './live.ts';
 
 class Fake {
   static made: Fake[] = [];

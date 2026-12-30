@@ -1,6 +1,6 @@
 import type { Config, Context } from '@netlify/functions';
 import { getDeployStore, getStore } from '@netlify/blobs';
-import { handle } from '../../server/api';
+import { handle } from '../../server/api.ts';
 
 export default async (req: Request, context: Context) => {
   // Preview deploys get their own empty history, so testing never touches real games.

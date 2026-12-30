@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_OPTIONS, accuseBlocked, answer, apply, blocked, byId, cheering, dying, living, newGame, play, range, step, tally, voters, type Action, type Config, type Game, type Options, type StepRole } from './game';
-import { ROLES, ROLE_IDS, type RoleId } from './roles';
-import { addBlocked, addRole, balance, deckSize, maxWolves, nameWarnings, packSize, preset, warnings, type Preset } from './setup';
+import { DEFAULT_OPTIONS, accuseBlocked, answer, apply, blocked, byId, cheering, dying, living, newGame, play, range, step, tally, voters, type Action, type Config, type Game, type Options, type StepRole } from './game.ts';
+import { ROLES, ROLE_IDS, type RoleId } from './roles.ts';
+import { addBlocked, addRole, balance, deckSize, maxWolves, nameWarnings, packSize, preset, warnings, type Preset } from './setup.ts';
 
 const cfg = (roles: RoleId[], o: Partial<Options> = {}): Config => ({
   seats: roles.map((role, i) => ({ id: 'p' + i, name: 'P' + i, color: '#fff', role })),

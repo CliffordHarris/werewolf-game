@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_OPTIONS, byId, play, range, step, type Action, type Config, type Options } from './game';
-import { ROLES, ROLE_IDS, type RoleId } from './roles';
-import { phoneNightfall, phoneScript, phoneSunrise } from './script';
-import { accept, actors, freshPhones, status, suggest, table, turnKey, view, type Ask, type NightStyle, type PhoneState, type PhoneView, type Suggestion } from './phone';
+import { DEFAULT_OPTIONS, byId, play, range, step, type Action, type Config, type Options } from './game.ts';
+import { ROLES, ROLE_IDS, type RoleId } from './roles.ts';
+import { phoneNightfall, phoneScript, phoneSunrise } from './script.ts';
+import { accept, actors, freshPhones, status, suggest, table, turnKey, view, type Ask, type NightStyle, type PhoneState, type PhoneView, type Suggestion } from './phone.ts';
 
 const NAMES = 'Ana Ben Cy Dee Eli Fay Gus Hal Ivy Jo Kit Lou Mia Ned Ola Pam Quin Ray Sue Tom'.split(' ');
 const cfg = (roles: RoleId[], o: Partial<Options> = {}): Config => ({

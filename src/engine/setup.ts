@@ -1,5 +1,5 @@
-import { PACK, ROLES, ROLE_IDS, type RoleId } from './roles';
-import type { Deck, Seat } from './game';
+import { PACK, ROLES, ROLE_IDS, type RoleId } from './roles.ts';
+import type { Deck, Seat } from './game.ts';
 
 export const deckSize = (d: Deck) => ROLE_IDS.reduce((n, r) => n + (d[r] ?? 0), 0);
 export const balance = (d: Deck) => ROLE_IDS.reduce((n, r) => n + (d[r] ?? 0) * ROLES[r].value, 0);

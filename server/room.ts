@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import type { Choice } from '../src/engine/phone';
-import { WIRE, type FromHost, type FromPhone, type Name, type ToHost, type ToPhone } from '../src/wire';
-import { isNarrator, type Codes } from './api';
+import type { Choice } from '../src/engine/phone.ts';
+import { WIRE, type FromHost, type FromPhone, type Name, type ToHost, type ToPhone } from '../src/wire.ts';
+import { isNarrator, type Codes } from './api.ts';
 
 /** Anything that can send text and close. Nothing here depends on where the server runs. */
 export interface Sock { send(text: string): void; close(code?: number, why?: string): void }
@@ -47,7 +47,9 @@ export class Rooms {
   private strangers = new Set<Stranger>();
   private wrong: number[] = [];
   private asks = 0;
-  constructor(private codes: Codes, private now: () => number = Date.now) {}
+  private codes: Codes;
+  private now: () => number;
+  constructor(codes: Codes, now: () => number = Date.now) { this.codes = codes; this.now = now; }
 
   connect(sock: Sock) {
     let me: Host | Phone | Stranger = { kind: 'new', sock, since: this.now() }, open = true, recent: number[] = [];

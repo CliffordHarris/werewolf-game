@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { getStore, type Store } from '@netlify/blobs';
 import { BlobsServer } from '@netlify/blobs/server';
-import { handle, MAX_BATCH, type Codes } from './api';
-import type { GameRecord } from '../src/engine/history';
-import { DEFAULT_OPTIONS } from '../src/engine/game';
+import { handle, MAX_BATCH, type Codes } from './api.ts';
+import type { GameRecord } from '../src/engine/history.ts';
+import { DEFAULT_OPTIONS } from '../src/engine/game.ts';
 
 const CODE = 'full moon café', BOSS = 'only the narrator', CODES: Codes = { group: CODE, narrator: BOSS };
 let dir: string, server: BlobsServer, store: Store, n = 0, port: number;

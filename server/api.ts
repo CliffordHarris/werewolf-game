@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Store } from '@netlify/blobs';
-import { readGame, type GameRecord } from '../src/engine/history';
+import { readGame, type GameRecord } from '../src/engine/history.ts';
 
 export const MIN_PASSCODE = 8, MAX_BATCH = 20, MAX_BODY = 2_000_000;
 const ID = /^[\w-]{1,40}$/, TOKEN = /^[a-f0-9]{32}$/;

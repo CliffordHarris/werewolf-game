@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { localHistory } from './server/dev';
+import { localHistory } from './server/dev.ts';
 
 export default defineConfig({
   plugins: [react(), localHistory(), VitePWA({

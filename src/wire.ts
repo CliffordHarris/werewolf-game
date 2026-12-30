@@ -1,4 +1,4 @@
-import type { Choice, PhoneView } from './engine/phone';
+import type { Choice, PhoneView } from './engine/phone.ts';
 
 /** What the narrator's device, the room and the phones say to each other. Raise WIRE when a message changes shape. */
 export const WIRE = 1;

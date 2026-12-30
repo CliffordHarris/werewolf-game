@@ -1,5 +1,5 @@
-import { ROLES } from './roles';
-import { byId, holder, isWolf, seerActor, type Cause, type Game, type Step } from './game';
+import { ROLES } from './roles.ts';
+import { byId, holder, isWolf, seerActor, type Cause, type Game, type Step } from './game.ts';
 
 export interface Script { title: string; say: string; then?: string; note: string }
 

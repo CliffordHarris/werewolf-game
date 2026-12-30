@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { PhoneView } from '../src/engine/phone';
-import { WIRE, type FromHost, type FromPhone } from '../src/wire';
-import { Rooms } from './room';
+import type { PhoneView } from '../src/engine/phone.ts';
+import { WIRE, type FromHost, type FromPhone } from '../src/wire.ts';
+import { Rooms } from './room.ts';
 
 const CODES = { group: 'full moon café', narrator: 'only the narrator' }, SECRET = 'a'.repeat(64), sha = (s: string) => createHash('sha256').update(s).digest('hex'), ROOM = sha(SECRET).slice(0, 32);
 const NAMES = [{ id: 'a', name: 'Ana', color: '#ff0000' }, { id: 'b', name: 'Ben', color: '#00ff00' }, { id: 'c', name: 'Cy', color: '#0000ff' }];

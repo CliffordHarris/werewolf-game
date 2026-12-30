@@ -1,6 +1,6 @@
-import { ENDING, nightfall } from './script';
-import { ROLES, ROLE_IDS, type RoleId } from './roles';
-import { DEFAULT_OPTIONS, apply, cheering, isWolf, newGame, play, step, type Action, type Cause, type Config, type Deck, type Game, type LogEntry, type Options, type Result, type Seat, type Step } from './game';
+import { ENDING, nightfall } from './script.ts';
+import { ROLES, ROLE_IDS, type RoleId } from './roles.ts';
+import { DEFAULT_OPTIONS, apply, cheering, isWolf, newGame, play, step, type Action, type Cause, type Config, type Deck, type Game, type LogEntry, type Options, type Result, type Seat, type Step } from './game.ts';
 
 export const LAYOUTS = ['oval', 'round', 'long'] as const;
 export type Layout = (typeof LAYOUTS)[number];
