@@ -2,21 +2,23 @@ import { useState, type FormEvent } from 'react';
 import { LOOKS } from '../art/characters';
 import { PACK, ROLES, ROLE_IDS, type RoleId } from '../engine/roles';
 import type { Deck, Options, Seat } from '../engine/game';
-import { PRESETS, addBlocked, addRole, balance, deckSize, nameWarnings, preset, warnings, type Preset } from '../engine/setup';
+import { PRESETS, addBlocked, addRole, balance, dealCards, deckSize, nameWarnings, preset, warnings, type Preset } from '../engine/setup';
 import { Character, Stage, type SeatView } from './Stage';
 import { RoleBook, signed } from './RoleBook';
 import { Dialog } from './Dialog';
 import { Reveal, type Deal } from './Reveal';
+import { Lobby } from './Lobby';
+import { room } from './room';
 import { COLORS, freshSetup, makeSeat, save, useStored, type Layout, type Saved, type Setup as SetupState, type Village } from './store';
 
 const TABS = ['Players', 'Roles', 'Rules'] as const;
 const MAX = 30;
 const cardsLeft = (deck: Deck, seats: Seat[]) => (r: RoleId) => (deck[r] ?? 0) - seats.filter(s => s.role === r).length;
 
-export function Setup({ onStart, onHistory }: { onStart: (s: Saved) => void; onHistory: () => void }) {
+interface Props { deal: Deal | null; setDeal: (f: Deal | null | ((d: Deal | null) => Deal | null)) => void; onStart: (s: Saved) => void; onHistory: () => void }
+export function Setup({ deal, setDeal, onStart, onHistory }: Props) {
   const [s, set] = useStored<SetupState>('mk-setup', freshSetup);
   const [villages, setVillages] = useStored<Village[]>('mk-villages', () => []);
-  const [deal, setDeal] = useStored<Deal | null>('mk-deal', () => null);
   const [tab, setTab] = useState(0);
   const turn = (i: number) => { setTab(i); window.scrollTo(0, 0); };
   const [edit, setEdit] = useState<string | null>(null);
@@ -39,13 +41,20 @@ export function Setup({ onStart, onHistory }: { onStart: (s: Saved) => void; onH
   const count = (d: number) => setSeats(d > 0 ? [...s.seats, makeSeat(n)] : s.seats.slice(0, -1));
   const moveSeat = (id: string, to: number) => { const seats = s.seats.filter(x => x.id !== id); seats.splice(to, 0, s.seats.find(x => x.id === id)!); set(o => ({ ...o, seats })); };
   const patch = (id: string, p: Partial<Seat>) => set(o => ({ ...o, seats: o.seats.map(x => (x.id === id ? { ...x, ...p } : x)) }));
-  const shuffled = (): Seat[] => {
-    const cards = ROLE_IDS.flatMap(r => Array<RoleId>(s.deck[r] ?? 0).fill(r));
-    for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
-    return s.seats.map((x, i) => ({ ...x, role: cards[i] ?? null }));
-  };
+  const shuffled = () => dealCards(s.seats, s.deck), phones = s.phones?.on ? s.phones : null;
   const left = cardsLeft(s.deck, s.seats), overdealt = s.assign === 'now' && ROLE_IDS.some(r => left(r) < 0);
+  const blank = !!phones && s.assign === 'now' && s.seats.some(x => !x.role);
+  const setPhones = (p: Partial<NonNullable<SetupState['phones']>>) => set(o => {
+    const next = { on: false, night: 'closed' as const, ...o.phones, ...p };
+    // Phones need every card before the game starts, so finding roles during night one is out.
+    return { ...o, phones: next, assign: next.on && o.assign === 'night' ? 'show' : o.assign };
+  });
   const start = () => {
+    if (phones) {
+      const seats = s.seats.map(x => ({ ...x, role: s.assign === 'now' ? x.role : null }));
+      setDeal({ saved: { config: { seats, deck: s.deck, options: s.options }, actions: [], layout: s.layout, phones: true }, seen: [], phones: phones.night });
+      return window.scrollTo(0, 0);
+    }
     const seats = s.assign === 'show' ? shuffled() : s.seats.map(x => ({ ...x, role: s.assign === 'now' ? x.role : null }));
     const saved: Saved = { config: { seats, deck: s.deck, options: s.options }, actions: [], layout: s.layout };
     if (s.assign === 'show') { setDeal({ saved, seen: [] }); window.scrollTo(0, 0); } else onStart(saved);
@@ -53,6 +62,11 @@ export function Setup({ onStart, onHistory }: { onStart: (s: Saved) => void; onH
   const views = (known: boolean): SeatView[] => s.seats.map(x => ({ id: x.id, name: x.name, color: x.color, role: known ? x.role ?? null : null, mood: 'awake', label: known && x.role ? `${x.name}, ${ROLES[x.role].name}` : x.name }));
   const editing = s.seats.find(x => x.id === edit);
 
+  if (deal?.phones && !deal.dealt) return <Lobby deal={deal} onDeal={() => {
+    room.reset(deal.phones!);
+    setDeal(d => d && { ...d, dealt: true, seen: [], saved: { ...d.saved, config: { ...d.saved.config, seats: d.saved.config.seats.some(x => !x.role) ? dealCards(d.saved.config.seats, d.saved.config.deck) : d.saved.config.seats } } });
+    window.scrollTo(0, 0);
+  }} onBack={() => setDeal(null)} />;
   if (deal) return <Reveal deal={deal} onSeen={id => setDeal(d => d && { ...d, seen: [...new Set([...d.seen, id])] })} onCancel={() => setDeal(null)} onStart={() => { setDeal(null); save('mk-hide', true); onStart(deal.saved); }} />;
   return (
     <div className="setup">
@@ -113,9 +127,14 @@ export function Setup({ onStart, onHistory }: { onStart: (s: Saved) => void; onH
           </div>
           <section className="card">
             <h2>House rules</h2>
-            <Pick label="How will you learn who has which role?" value={s.assign} options={[['night', 'During night one'], ['now', 'Enter them now'], ['show', 'Show players on this screen']]} onChange={assign => set(o => ({ ...o, assign }))}
-              hint={s.assign === 'night' ? 'The app calls each role on the first night and you tap whoever responds.' : s.assign === 'show' ? 'No cards needed. The app deals at random, then you call players up one at a time to see their role.' : 'Tap each player and choose their card. Anyone left blank is found on night one.'} />
+            <Pick label="Player phones" value={phones ? 'on' : 'off'} options={[['off', 'Off'], ['on', 'On']]} onChange={v => setPhones({ on: v === 'on' })}
+              hint={phones ? 'Players see their card and choose on their own phones. You still run the game, and nothing happens until you confirm. Needs internet.' : 'Turn on to let players see their card and take their turn on their own phones.'} />
+            {phones && <Pick label="At night" value={phones.night} options={[['closed', 'Eyes closed'], ['everyone', 'Everyone taps']]} onChange={night => setPhones({ night })}
+              hint={phones.night === 'closed' ? 'Only the role you call looks at their phone.' : 'Nobody closes their eyes. Every phone gets something to tap each turn, so nobody can tell who has a role. Everyone needs a phone.'} />}
+            <Pick label="How will you learn who has which role?" value={s.assign} options={([['night', 'During night one'], ['now', 'Enter them now'], ['show', phones ? 'Deal them at random' : 'Show players on this screen']] as [SetupState['assign'], string][]).filter(([k]) => !phones || k !== 'night')} onChange={assign => set(o => ({ ...o, assign }))}
+              hint={s.assign === 'night' ? 'The app calls each role on the first night and you tap whoever responds.' : s.assign === 'show' ? phones ? 'No cards needed. Players see their role on their phone.' : 'No cards needed. The app deals at random, then you call players up one at a time to see their role.' : phones ? 'Tap each player and choose their card. Everyone needs one before you start.' : 'Tap each player and choose their card. Anyone left blank is found on night one.'} />
             {s.assign === 'now' && <div className="line"><button type="button" onClick={() => { const seats = shuffled(); set(o => ({ ...o, seats })); }}>Deal at random</button><button type="button" onClick={() => set(o => ({ ...o, seats: o.seats.map(x => ({ ...x, role: null })) }))}>Clear cards</button></div>}
+            {blank && <p className="note stop">Give every player a role first. Phones need them before the game starts.</p>}
             {overdealt && <p className="note stop">Some players hold cards that aren’t in this game. Clear the cards or deal again.</p>}
             <Pick label="When someone dies, reveal" value={s.options.reveal} options={[['role', 'Their role'], ['side', 'Werewolf or not'], ['none', 'Nothing']]} onChange={v => opt('reveal', v)} hint={s.options.reveal === 'role' ? undefined : 'Dead roles are still called at night, so nobody can tell who died.'} />
             <Pick label="Voting" value={s.options.vote} options={[['thumbs', 'Accuse, then raise hands'], ['pointing', 'Everyone points']]} onChange={v => opt('vote', v)} />
@@ -129,7 +148,7 @@ export function Setup({ onStart, onHistory }: { onStart: (s: Saved) => void; onH
             </div>
             {stop && <p className="note stop">{warn.find(w => w.stop)!.text} Fix this under Roles.</p>}
             {names.map(w => <p key={w.text} className="note stop">{w.text}</p>)}
-            <button type="button" className="go" disabled={stop || overdealt || names.some(w => w.stop)} onClick={start}>{s.assign === 'show' ? 'Deal and show roles' : 'Begin night one'}</button>
+            <button type="button" className="go" disabled={stop || overdealt || blank || names.some(w => w.stop)} onClick={start}>{phones ? 'Open the room' : s.assign === 'show' ? 'Deal and show roles' : 'Begin night one'}</button>
           </section>
         </main>
       )}

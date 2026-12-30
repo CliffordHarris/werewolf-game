@@ -2,11 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { DEFAULT_OPTIONS, play, type Action, type Config, type Deck, type Game, type Options, type Seat } from '../engine/game';
 import { preset, type Preset } from '../engine/setup';
 import type { Layout } from '../engine/history';
+import type { NightStyle } from '../engine/phone';
 
 export type { Layout };
-export interface Setup { seats: Seat[]; deck: Deck; options: Options; layout: Layout; preset: Preset | null; assign: 'night' | 'now' | 'show' }
+export interface Setup { seats: Seat[]; deck: Deck; options: Options; layout: Layout; preset: Preset | null; assign: 'night' | 'now' | 'show'; phones?: { on: boolean; night: NightStyle } }
 export interface Village { name: string; setup: Setup }
-export interface Saved { config: Config; actions: Action[]; layout: Layout; id?: string; startedAt?: number; endedAt?: number }
+export interface Saved { config: Config; actions: Action[]; layout: Layout; id?: string; startedAt?: number; endedAt?: number; phones?: true }
 
 export const COLORS = ['#8b3fe8', '#ff5d8f', '#1fa8f0', '#ff8a1f', '#1fbf75', '#e0383e', '#ffc928', '#12b5a6', '#c06bff', '#8a5a3c'];
 export const newId = () => crypto.getRandomValues(new Uint32Array(2)).reduce((s, n) => s + n.toString(36), '');

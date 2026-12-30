@@ -78,6 +78,12 @@ describe('backups', () => {
     expect(b).toEqual({ games, villages, skipped: 0 });
     expect(frames(b.games[0])).not.toBeNull();
   });
+  it('keeps a village’s phone settings, and loads villages from before phones', () => {
+    const phones = { on: true, night: 'everyone' as const }, read = (extra: object) => readBackup(JSON.stringify(makeBackup([], [{ name: 'x', setup: { ...setup, ...extra } }])));
+    expect(read({ phones }).villages[0].setup.phones).toEqual(phones);
+    expect(read({}).villages[0].setup.phones).toBeUndefined();
+    expect(read({ phones: { on: true, night: 'loud' } })).toMatchObject({ villages: [], skipped: 1 });
+  });
   it('rejects other files and newer versions', () => {
     for (const x of ['', 'null', '[]', '{}', '{"app":"other"}']) expect(() => readBackup(x)).toThrow('isn’t a Moonkeeper backup');
     expect(() => readBackup('{"app":"moonkeeper","version":2}')).toThrow('newer');

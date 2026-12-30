@@ -1,0 +1,32 @@
+/* Players' phones. Night screens stay dark so they don't light up the room. */
+.phone{min-height:100dvh;display:flex;flex-direction:column;background:#7fd0f7;color:var(--ink);--title:var(--ink);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent}
+.phone.dawn{background:#ffb08a}.phone.dusk{background:#ff9d6c}
+.phone header{display:flex;justify-content:space-between;gap:12px;padding:14px 18px 0;font-size:19px}
+.phone main{flex:1;display:grid;align-content:start;gap:14px;width:min(100%,560px);margin:auto;padding:14px 18px}.phone .mid{align-content:center;text-align:center;justify-items:center}
+.phone h1{font-size:clamp(40px,13vw,58px);overflow-wrap:anywhere}.phone h2{font-size:32px}
+.phone .big{font-size:21px;line-height:1.35;font-weight:700;overflow-wrap:anywhere}.phone .where{font-weight:700}
+.phone footer{padding:8px 18px 18px;width:min(100%,560px);margin:0 auto}
+.phone .lost{padding:8px 16px;background:var(--butter);color:var(--ink);text-align:center;font-weight:700}
+.phone button{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:9px}
+.names button{display:flex;align-items:center;gap:9px;min-height:52px;padding:6px 12px;text-align:left;overflow-wrap:anywhere;line-height:1.15}.names small{margin-left:auto}
+.names i{flex:none;width:20px;height:20px;border:3px solid var(--ink);border-radius:50%}
+.turn{display:grid;gap:12px}
+/* The same height whatever it says, so its length gives nothing away. */
+.turn .tiny{height:5.4em;overflow-y:auto;font-size:15px;line-height:1.35}.turn .sent{height:2.8em}
+.send{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}.send button{min-height:54px}
+.ballot{display:grid;gap:14px}.ballot button{min-height:88px;font-size:26px;font-weight:800}.ballot .yes.on{background:var(--red)}.ballot .no.on{background:var(--mint)}
+.hold{position:relative;overflow:hidden;width:100%;min-height:58px;touch-action:none}.hold span{position:relative}
+.hold::before{content:'';position:absolute;inset:0;background:var(--red);transform:scaleX(0);transform-origin:left}.hold.filling::before{transform:none;transition:transform 1s linear}
+.phone .unveil{background:#0d0818f2;overflow:hidden}
+.private{display:grid;justify-items:center;gap:8px;width:min(100%,430px);max-height:calc(100dvh - 32px);overflow:hidden;padding:18px;border:5px solid var(--ink);border-radius:28px;background:#fff;color:var(--ink);text-align:center}
+.private .art{width:min(44vw,24vh)}.private ul{display:grid;gap:4px;width:100%;padding:10px 14px;border-radius:14px;background:var(--butter);text-align:left;font-weight:700;font-size:15px;line-height:1.3}
+.village{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;width:100%;font-size:15px;line-height:1.15}.village li{overflow-wrap:anywhere}.village strong,.village small{display:block}.village .out{opacity:.6}
+
+.phone.dark{background:#120b22;color:#b9aad6;--title:#b9aad6;--ink:#4b3b70}
+.dark button{background:#221738;color:#cfc3e6}.dark button:hover:not(:disabled){background:#2c1f47}.dark button:disabled{background:#1a112c;color:#75689a}
+.dark button.go,.dark button.go:hover:not(:disabled){background:#7c2d3f;color:#ffe3e6}.dark button.go:disabled{background:#1a112c}
+.dark button.on{background:#4a3a86;color:#fff;border-color:#8f7bd8}.dark .grey{opacity:.42}
+.dark .private{background:#1d1332;color:#ddd2f0;border-color:#4b3b70}.dark .private .art{filter:brightness(.72)}.dark .private ul{background:#2a1d47}
+.dark .hold::before{background:#7c2d3f}.dark .lost{background:#2a1d47;color:#cfc3e6}
+.phone:not(.dark) .names .on,.phone:not(.dark) .send .on{background:var(--mint)}.phone:not(.dark) .grey{opacity:.5}

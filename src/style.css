@@ -163,3 +163,11 @@ button.seat.up::after{bottom:-5%;height:22%;border-radius:50%;background:#fff3b0
 .seat.jump .art{animation:jump .56s cubic-bezier(.3,0,.5,1) 4}.seat.jump:nth-child(2n) .art{animation-delay:.09s}.seat.jump:nth-child(3n) .art{animation-delay:.17s}
 @keyframes jump{0%,100%{transform:scale(1.07,.9)}18%{transform:translateY(-6%) scale(.95,1.07)}50%{transform:translateY(-34%) rotate(3deg)}82%{transform:translateY(-6%) scale(.95,1.07)}}
 .tools .now.hide{background:var(--mint)}
+
+/* Player phones, on the narrator's screen */
+.lobby{--title:var(--ink)}.lobby .cols{padding-top:10px}
+.qr{width:min(100%,320px);margin:auto;border:5px solid var(--ink);border-radius:20px;overflow:hidden}
+.joined{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.joined li{display:flex;align-items:center;gap:10px;min-height:66px;padding:8px 12px;border:3px solid #cfc4de;border-radius:16px}.joined .in{border-color:var(--ink);background:#c9f3d5}
+.joined i{flex:none;width:24px;height:24px;border:3px solid var(--ink);border-radius:50%}.joined span{flex:1}.joined strong,.joined small{display:block;overflow-wrap:anywhere}.joined button{padding:4px 12px;min-height:44px;font-size:15px}
+.phonebar{position:relative;z-index:260;display:grid;gap:8px;width:min(720px,100% - 32px);margin:6px auto}.phonebar .note{border:3px solid var(--ink)}

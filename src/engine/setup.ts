@@ -78,3 +78,10 @@ export function nameWarnings(seats: Seat[]): Warning[] {
   for (const x of names.filter(Boolean)) { const k = x.toLowerCase(); if (seen.has(k) && !twice.has(k)) { twice.add(k); out.push({ text: `More than one player is called ${x}. Rename one so you can tell them apart.`, stop: true }); } seen.add(k); }
   return out;
 }
+
+/** Shuffles the deck and gives every seat one card. */
+export function dealCards(seats: Seat[], deck: Deck): Seat[] {
+  const cards = ROLE_IDS.flatMap(r => Array<RoleId>(deck[r] ?? 0).fill(r));
+  for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
+  return seats.map((x, i) => ({ ...x, role: cards[i] ?? null }));
+}
