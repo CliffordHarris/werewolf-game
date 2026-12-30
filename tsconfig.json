@@ -4,5 +4,5 @@
     "jsx": "react-jsx", "strict": true, "noUnusedLocals": true, "noUnusedParameters": true, "skipLibCheck": true,
     "noEmit": true, "isolatedModules": true, "types": ["vite/client", "vite-plugin-pwa/client", "node"]
   },
-  "include": ["src", "server", "netlify/functions"]
+  "include": ["src", "server", "netlify/functions", "netlify/server"]
 }
