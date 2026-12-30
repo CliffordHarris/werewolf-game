@@ -1,0 +1,21 @@
+# Runs Moonkeeper with player phones on Render. In Render: New > Blueprint, pick this repository and this branch.
+services:
+  - type: web
+    name: moonkeeper
+    runtime: node
+    plan: free
+    branch: player-phones
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 24.24.0
+      # Use the same two passcodes as the main site, so shared history accepts them.
+      - key: MOONKEEPER_PASSCODE
+        sync: false
+      - key: MOONKEEPER_NARRATOR_PASSCODE
+        sync: false
+      # The main site's address, where shared history lives.
+      - key: MOONKEEPER_HISTORY
+        sync: false

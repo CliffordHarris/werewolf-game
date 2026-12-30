@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_OPTIONS, type Action, type Config } from '../engine/game';
 import type { FromHost, ToHost } from '../wire';
 import { keepClaims, makeRoom, readRoom, type Dial } from './room';
@@ -32,6 +32,15 @@ describe('the narrator’s side of the room', () => {
     expect(JSON.stringify(last('names'))).not.toContain('seer');
     expect(Object.keys(last('views').views)).toEqual(['p0', 'p1', 'p2', 'p3', 'p4']);
     expect(r.get()).toMatchObject({ on: true, room: 'a'.repeat(32), online: ['p0'] });
+  });
+
+  it('checks in every few minutes, so a long discussion doesn’t put the server to sleep', () => {
+    vi.useFakeTimers();
+    try {
+      const r = started(), pings = () => sent.filter(m => m.t === 'ping').length;
+      vi.advanceTimersByTime(14 * 60_000); expect(pings()).toBeGreaterThanOrEqual(3);
+      const n = pings(); r.close(); vi.advanceTimersByTime(60 * 60_000); expect(pings()).toBe(n);
+    } finally { vi.useRealTimers(); }
   });
 
   it('takes a choice, shows the player it arrived, and ignores a late one', () => {

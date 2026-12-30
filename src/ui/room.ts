@@ -32,17 +32,17 @@ export const randomHex = (bytes: number) => [...crypto.getRandomValues(new Uint8
 type On = Parameters<typeof live<ToHost, FromHost>>[0];
 export type Dial = (on: On) => { send(m: FromHost): boolean; stop(): void };
 interface Disk { load(key: string): unknown; save(key: string, v: unknown): void }
-const KEY = 'mk-room';
+const KEY = 'mk-room', CHECK_IN = 4 * 60_000;
 
 /** The narrator's end of the room: keeps the connection, sends each player's view, and collects their choices. */
 export function makeRoom(dial: Dial, disk: Disk) {
-  let kept = readRoom(disk.load(KEY)), shown: Shown | null = null, line: ReturnType<Dial> | undefined, fresh = false, up = false, ready = false, namesSent = '';
+  let kept = readRoom(disk.load(KEY)), shown: Shown | null = null, line: ReturnType<Dial> | undefined, checks: ReturnType<typeof setInterval> | undefined, fresh = false, up = false, ready = false, namesSent = '';
   let state: RoomState = { on: !!kept, link: 'off', error: '', room: '', claims: kept?.claims ?? {}, online: [], seen: kept?.seen ?? [], asking: [], play: kept?.play ?? freshPhones('closed') };
   const watchers = new Set<() => void>();
   const set = (s: Partial<RoomState>) => { state = { ...state, ...s }; watchers.forEach(f => f()); };
   const keep = (s: Partial<RoomSave>) => { if (!kept) return; kept = { ...kept, ...s }; disk.save(KEY, kept); };
   const names = (): Name[] => shown?.config.seats.map(({ id, name, color }) => ({ id, name, color })) ?? [];
-  const hang = () => { line?.stop(); line = undefined; up = ready = false; };
+  const hang = () => { clearInterval(checks); line?.stop(); line = undefined; up = ready = false; };
 
   const views = () => {
     if (!shown?.dealt || !ready) return;
@@ -82,6 +82,7 @@ export function makeRoom(dial: Dial, disk: Disk) {
     hang();
     keep({ closed: false });
     set({ on: true, link: 'connecting', error: '' });
+    checks = setInterval(() => { if (ready) line?.send({ t: 'ping' }); }, CHECK_IN);
     line = dial({
       open: () => { up = true; hello(); },
       message: hear,

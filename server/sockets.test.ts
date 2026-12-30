@@ -3,10 +3,10 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { WIRE } from '../src/wire.ts';
-import { serveRooms } from './dev.ts';
+import { serveRooms } from './sockets.ts';
 
 let http: Server, port: number;
-beforeAll(async () => { http = createServer((_q, r) => r.end('page')); serveRooms(http, { group: 'practice moon', narrator: 'practice wolf' }); await new Promise<void>(d => http.listen(0, '127.0.0.1', d)); port = (http.address() as AddressInfo).port; });
+beforeAll(async () => { http = createServer((_q, r) => r.end('page')); serveRooms(http, { group: 'practice moon', narrator: 'practice wolf' }, [], 60); await new Promise<void>(d => http.listen(0, '127.0.0.1', d)); port = (http.address() as AddressInfo).port; });
 afterAll(() => { http.closeAllConnections(); http.close(); });
 
 const dial = (path = '/api/room', origin?: string) => new WebSocket(`ws://127.0.0.1:${port}${path}`, { origin });
@@ -20,6 +20,11 @@ it('opens a room over a real connection', async () => {
 it('refuses other websites', async () => {
   const s = dial('/api/room', 'https://example.com');
   expect(await new Promise<string>(ok => s.on('error', e => ok(e.message)))).toContain('403');
+});
+it('notices a connection that has silently died, and keeps one that answers', async () => {
+  const dead = dial(), well = dial(); (dead as unknown as { pong(): void }).pong = () => {}; // a phone that lost signal never answers
+  const shut = new Promise<void>(ok => dead.on('close', () => ok()));
+  await shut; expect(well.readyState).toBe(WebSocket.OPEN); well.close();
 });
 it('leaves other connections for Vite', async () => {
   let asked = '';

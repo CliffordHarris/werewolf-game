@@ -52,6 +52,12 @@ describe('opening a room', () => {
     expect([h2.shut, a.shut]).toEqual([false, false]);
   });
 
+  it('hears the narrator check in, without counting it as playing', () => {
+    const { h, a } = playing();
+    for (let i = 0; i < 13; i++) { now += 5 * 60_000; h.say({ t: 'ping' }); if (i < 11) expect(h.shut).toBe(false); rooms.sweep(); }
+    expect([h.last(), a.last()]).toEqual([{ t: 'closed' }, { t: 'closed' }]);
+  });
+
   it('gives a different room to a different secret', () => {
     host();
     expect(host({ secret: 'b'.repeat(64) }).got[0].room).not.toBe(ROOM);

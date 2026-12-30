@@ -41,7 +41,16 @@ Turn on **Player phones** under Rules, and players see their card and choose on 
 
 To try it with real phones on your wifi: `MOONKEEPER_PASSCODE='pick a passcode' MOONKEEPER_NARRATOR_PASSCODE='pick another' npm run dev -- --host`, then open the network address it prints, not `localhost`.
 
-On Netlify, `netlify/server/index.ts` runs the room using Netlify Server. Opening a room needs the narrator passcode, so both passcodes must be set and available to Functions. It builds with Node 24, uses about 3 credits per hour while anyone is connected, and stops when everyone leaves. Rooms close after 15 minutes without the narrator, or an hour of nothing happening.
+### Putting phones on Render
+
+Phones need a server that stays connected, so this version runs on Render. `render.yaml` has the settings and `server/start.ts` is what runs: the app's files, the room, and a pass-through to the main site's shared history.
+
+In Render, choose **New > Blueprint**, pick this repository and the `player-phones` branch, then fill in:
+
+- `MOONKEEPER_PASSCODE` and `MOONKEEPER_NARRATOR_PASSCODE`: the same two as the main site.
+- `MOONKEEPER_HISTORY`: the main site's address. Leave it empty to keep games only on each device.
+
+A free server sleeps after 15 quiet minutes and takes about a minute to wake, so open the site before players arrive. While a room is open, the narrator's device checks in every 4 minutes to keep it awake. Rooms close after 15 minutes without the narrator, or an hour of nothing happening.
 
 ## Rules choices
 

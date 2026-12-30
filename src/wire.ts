@@ -10,6 +10,8 @@ export type FromHost =
   | { t: 'views'; views: Record<string, PhoneView> }
   | { t: 'free'; id: string }
   | { t: 'let'; ask: string; ok: boolean }
+  /** Sent every few minutes, because free servers sleep when nothing arrives. */
+  | { t: 'ping' }
   | { t: 'close' };
 export type ToHost =
   | { t: 'opened'; room: string }

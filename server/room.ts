@@ -202,6 +202,8 @@ export class Rooms {
         p.ask = p.wants = undefined;
         return this.tell(p, { t: 'refused' });
       }
+      // Keeps a sleepy server awake. It isn't playing, so a forgotten room still closes.
+      case 'ping': return;
       case 'close': return this.shut(r);
       default: must(false);
     }
