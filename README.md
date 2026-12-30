@@ -8,6 +8,7 @@ A private screen for the narrator of a werewolf party game. It says who to wake 
 npm install
 npm run dev      # then open the address it prints
 npm test         # rules tests, including 1,000 simulated games
+npm run e2e      # whole games with six phones in Chrome
 npm run build    # production build in dist/, works offline once opened
 ```
 
@@ -28,6 +29,19 @@ Finished games can be shared with a group that has one passcode. Anyone with the
 - To try it on your computer: `MOONKEEPER_PASSCODE='pick a passcode' MOONKEEPER_NARRATOR_PASSCODE='pick another' npm run dev`. Those games stay in `.netlify/history`.
 
 To put it on Netlify: import this repository, add two environment variables, `MOONKEEPER_PASSCODE` for players and `MOONKEEPER_NARRATOR_PASSCODE` for you, then deploy. Each needs 8 characters or more (a few random words is best) and they must differ. Without the second one, nobody can delete shared games. `netlify.toml` has the other settings. Changing a passcode means everyone has to enter the new one, and a deploy is needed for it to take effect.
+
+## Player phones
+
+Turn on **Player phones** under Rules, and players see their card and choose on their own phones. The narrator still runs everything: a choice only counts once it's confirmed on the narrator's screen. With phones off, nothing changes and the app works offline.
+
+- **Eyes closed** lights up only the phone of the role being called. **Everyone taps** gives every phone the same-looking screen, so nobody has to close their eyes.
+- `src/engine/phone.ts` decides what each phone may show. It's the only place that does, and its tests play hundreds of random games looking for leaks.
+- `server/room.ts` passes each phone its own view and nothing else. It keeps everything in memory and never saves or logs a role. The narrator's device has the only copy of the game, so a restart loses nothing.
+- `src/ui/room.ts` is the narrator's end, and `src/phone/` is the players' screens.
+
+To try it with real phones on your wifi: `MOONKEEPER_PASSCODE='pick a passcode' MOONKEEPER_NARRATOR_PASSCODE='pick another' npm run dev -- --host`, then open the network address it prints, not `localhost`.
+
+On Netlify, `netlify/server/index.ts` runs the room using Netlify Server. Opening a room needs the narrator passcode, so both passcodes must be set and available to Functions. It builds with Node 24, uses about 3 credits per hour while anyone is connected, and stops when everyone leaves. Rooms close after 15 minutes without the narrator, or an hour of nothing happening.
 
 ## Rules choices
 
