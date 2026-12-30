@@ -1,6 +1,6 @@
 # Player phones: design
 
-Branch: `player-phones`. Status: waiting for approval. Nothing here is built.
+Branch: `player-phones`. Status: approved December 29, 2026. This work stays off `main`; the user deploys it from another branch.
 
 Items marked *(my call)* were filled in by Claude, not asked for. Everything else came from the conversation.
 
@@ -223,7 +223,7 @@ Tests come first, as the user asked.
 5. Everyone taps
 6. Preview deploy and a test with real phones
 
-Nothing merges to `main` or changes the live site until the user says so.
+Nothing merges to `main`. The user deploys from another branch.
 
 ## Left to the builder
 
