@@ -7,9 +7,9 @@ import { isNarrator, type Codes } from './api.ts';
 export interface Sock { send(text: string): void; close(code?: number, why?: string): void }
 
 /** Browsers say which site a connection comes from. Other sites may not use this one's rooms. */
-export function sameSite(origin: string | null | undefined, host: string | null | undefined) {
+export function sameSite(origin: string | null | undefined, ...hosts: (string | null | undefined)[]) {
   if (!origin) return true;
-  try { return new URL(origin).host === host; } catch { return false; }
+  try { return hosts.includes(new URL(origin).host); } catch { return false; }
 }
 
 const MIN = 60_000, NO_HOST = 15 * MIN, IDLE = 60 * MIN, WAIT = 2 * MIN;
@@ -167,6 +167,7 @@ export class Rooms {
 
   private fromHost(h: Host, m: FromHost) {
     const r = h.room;
+    if (r.host !== h) return; // a newer tab has taken over
     switch (m.t) {
       case 'names': {
         must(typeof m.dealt === 'boolean');

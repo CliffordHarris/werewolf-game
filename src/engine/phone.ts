@@ -15,6 +15,8 @@ export interface PhoneState {
   /** The narrator has confirmed a role's turn, but not moved on yet. */
   paused: boolean;
   voting: boolean;
+  /** The last count was a tie, so phones are asked again. */
+  tie?: boolean;
   /** Goes up when a turn is taken back, so answers to the old one don't count. */
   round: number;
   choices: Record<string, Choice>;
@@ -137,7 +139,7 @@ function asking(t: Table, ph: PhoneState, id: string): Ask | null {
       const f = forcedVote(me);
       return { ...base, kind: 'vote', heading: `Execute ${nameOf(g, g.accused.target)}?`, from: [g.accused.target], blocked: f === null ? {} : { [f ? 'no' : 'yes']: LOCKED }, min: 0 };
     }
-    return g.config.options.vote === 'pointing' ? { ...base, small: 'Who should the village execute?', blocked: reasons(g, x => (x === id ? 'Choose someone else.' : accuseBlocked(g, x, 'target'))), min: 0, pass: 'Nobody' } : null;
+    return g.config.options.vote === 'pointing' ? { ...base, small: `${ph.tie ? 'It’s a tie, so vote again. ' : ''}Who should the village execute?`, blocked: reasons(g, x => (x === id ? 'Choose someone else.' : accuseBlocked(g, x, 'target'))), min: 0, pass: 'Nobody' } : null;
   }
   if (!s || s.kind === 'note' || !me.alive) return null;
 
@@ -199,7 +201,7 @@ export function suggest(t: Table, ph: PhoneState, joined: string[]): Suggestion 
   const count = { picks, done: asked.filter(id => current(t, ph, id)).length, of: asked.length };
   const ready = (action: Action): Suggestion => ({ state: 'ready', action, ...count }), wait = (state: Suggestion['state']): Suggestion => ({ state, action: null, ...count });
   if (!real.length) return wait('none');
-  if (g.accused) { const yes = new Set(picks.filter(p => p.ids.length).map(p => p.id)); return ready({ t: 'vote', yes: voters(g).map(p => p.id).filter(id => yes.has(id)) }); }
+  if (g.accused && !g.hunters.length) { const yes = new Set(picks.filter(p => p.ids.length).map(p => p.id)); return ready({ t: 'vote', yes: voters(g).map(p => p.id).filter(id => yes.has(id)) }); }
   if (!picks.length) return wait('waiting');
   const ids = picks[0].ids;
   if (g.hunters.length) return ready({ t: 'hunter', id: ids[0] });

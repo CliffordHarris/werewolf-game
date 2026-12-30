@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { PhoneView } from '../src/engine/phone.ts';
 import { WIRE, type FromHost, type FromPhone } from '../src/wire.ts';
-import { Rooms } from './room.ts';
+import { Rooms, sameSite } from './room.ts';
 
 const CODES = { group: 'full moon café', narrator: 'only the narrator' }, SECRET = 'a'.repeat(64), sha = (s: string) => createHash('sha256').update(s).digest('hex'), ROOM = sha(SECRET).slice(0, 32);
 const NAMES = [{ id: 'a', name: 'Ana', color: '#ff0000' }, { id: 'b', name: 'Ben', color: '#00ff00' }, { id: 'c', name: 'Cy', color: '#0000ff' }];
@@ -42,6 +42,14 @@ describe('opening a room', () => {
     expect(h.last()).toEqual({ t: 'replaced' }); expect(h.shut).toBe(true);
     a.say({ t: 'choice', choice: { turn: '1.0', ids: ['b'] } });
     expect(h2.last()).toEqual({ t: 'choice', id: 'a', choice: { turn: '1.0', ids: ['b'] } });
+  });
+
+  it('ignores an older tab once a newer one has taken over', () => {
+    let hear = (_: string) => {}; const old: string[] = [], c = rooms.connect({ send: x => old.push(x), close: () => {} }); hear = c.message; // a socket that is slow to close
+    hear(JSON.stringify({ t: 'open', wire: WIRE, secret: SECRET, code: CODES.narrator, names: NAMES, claims: {}, dealt: false }));
+    const h2 = host(), a = phone(1); a.say({ t: 'claim', id: 'a' });
+    hear('{"t":"close"}');
+    expect([h2.shut, a.shut]).toEqual([false, false]);
   });
 
   it('gives a different room to a different secret', () => {
@@ -200,5 +208,13 @@ describe('limits', () => {
     rooms = new Rooms(CODES, () => now); host();
     for (let i = 0; i < 40; i++) { const p = dial(); p.say({ t: 'join', wire: WIRE, room: ROOM, token: sha(String(i)) }); expect(p.shut).toBe(false); }
     expect(phone(1).last()).toEqual({ t: 'error', why: 'This room is full.' });
+  });
+});
+
+describe('other websites', () => {
+  it('are refused, however the server learns its own address', () => {
+    expect(sameSite('https://a.example', 'internal:8080', 'a.example')).toBe(true);
+    expect(sameSite('https://evil.example', 'internal:8080', 'a.example', null)).toBe(false);
+    expect([sameSite(null, 'a.example'), sameSite('nonsense', 'a.example')]).toEqual([true, false]);
   });
 });

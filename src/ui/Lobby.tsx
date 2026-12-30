@@ -8,7 +8,7 @@ export function Lobby({ deal, onDeal, onBack }: { deal: Deal; onDeal: () => void
   const r = useRoom(), [code, setCode] = useState(''), [copied, setCopied] = useState(''), seats = deal.saved.config.seats;
   const missing = seats.filter(s => !r.claims[s.id]).map(s => s.name), everyone = deal.phones === 'everyone', link = playLink(r.room), ready = r.link === 'open' && !!r.room;
   // Someone already in the group as narrator has given the passcode once.
-  useEffect(() => { if (room.get().on) return room.resume(); const g = load<{ code: string; narrator?: boolean }>('mk-group'); if (g?.narrator) room.open(g.code); }, []);
+  useEffect(() => { if (room.get().on) return room.get().link === 'off' ? room.takeOver() : undefined; const g = load<{ code: string; narrator?: boolean }>('mk-group'); if (g?.narrator) room.open(g.code); }, []);
   const submit = (e: FormEvent) => { e.preventDefault(); if (code.trim()) room.open(code.trim()); };
   const copy = () => { navigator.clipboard?.writeText(link).then(() => setCopied('Copied'), () => setCopied('Select the link and copy it')) ?? setCopied('Select the link and copy it'); };
   const list = missing.length > 3 ? `${missing.slice(0, 3).join(', ')} and ${missing.length - 3} more` : missing.join(' and ');
@@ -31,7 +31,7 @@ export function Lobby({ deal, onDeal, onBack }: { deal: Deal; onDeal: () => void
             <button type="button" className="go" disabled={everyone && !!missing.length} onClick={onDeal}>Deal the roles</button>
             <button type="button" onClick={() => { room.close(); onBack(); }}>Close the room</button>
           </> : r.link === 'connecting' || (r.link === 'open' && !r.room) || (r.link === 'lost' && r.on) ? <p role="status">{r.link === 'lost' ? 'Can’t reach the room. Check your internet connection. Still trying…' : 'Opening the room…'}</p>
-            : r.link === 'replaced' ? <><p className="note stop">Moonkeeper is open in another tab, which now has the phones.</p><button type="button" onClick={room.takeOver}>Use this tab</button></>
+            : r.link === 'replaced' ? <><p className="note stop">Moonkeeper is open in another tab, which now has the phones.</p><button type="button" onClick={() => location.reload()}>Use this tab</button></>
             : <form onSubmit={submit}><h2>Open the room</h2><p>Your narrator passcode keeps strangers from opening rooms on your site.</p>{r.error && <p className="note stop" role="alert">{r.error}</p>}
               <label htmlFor="roomcode">Narrator passcode</label><input id="roomcode" type="password" autoComplete="current-password" value={code} onChange={e => setCode(e.target.value)} /><button className="go" disabled={!code.trim()}>Open the room</button></form>}
         </section>

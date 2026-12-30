@@ -116,6 +116,30 @@ const checks = {
     await L.click('button:text-is("Let in")'); await p.waitForSelector('text=Hold to see your card'); await P[0].waitForSelector('text=Who are you?');
     await clean({ L, P: [...P, p] });
   },
+  async 'hidden roles: narrator taps next to phone choices'() {
+    const g = await begin({ missing: 3, roles: ['werewolf', 'seer', 'bodyguard', 'villager', 'villager', 'villager'] }), { L, P } = g, act = () => L.evaluate(() => JSON.parse(localStorage.getItem('mk-game')).actions.at(-1));
+    await until('the Bodyguard’s turn', () => view(P[2])?.ask); await P[2].click('.turn .names button:has-text("Ana")'); await P[2].click('.send .go'); await L.waitForSelector('text=The choice is in.');
+    await seat(L, 5); await seat(L, 5); await go(L); must((await act()).ids[0] === 'p0', 'a stray tap lost the phone’s choice');
+    for (let i = 0; i < 40 && !/^Day \d/.test(await L.textContent('.play .card h2')); i++) { await answer(g); await go(L); await L.waitForTimeout(60); }
+    const live = alive(view(P[1])), out = [0, 1, 2, 3, 4, 5].find(x => !live.includes(x)); must(live.includes(3), 'Dee should be alive');
+    const target = live.filter(i => i !== 3).at(-1), yes = live.filter(i => i !== 3 && i !== target).slice(0, 3);
+    for (const k of [yes[0], target, yes[1]]) await seat(L, k); await go(L); await L.click('text=Open voting');
+    for (const i of yes) { await until('the vote', () => view(P[i])?.ask?.kind === 'vote'); await P[i].click('.ballot .yes'); }
+    await L.waitForSelector(`text=${yes.length} of ${live.length - 1} phones have voted`); await seat(L, yes[0]); await L.click('text=Close the vote');
+    must((await act()).yes?.length === yes.length, `a tap cancelled a vote (${out} was out)`);
+    await L.click('text=Phones'); await L.click('button:text-is("Close the room")'); await L.click('button:text-is("Close it")'); await P[1].waitForSelector('text=The room is closed');
+    await L.click('button:text-is("Reconnect")'); await P[1].click('text=Try again'); await P[1].waitForSelector('text=Hold to see your card'); await clean(g);
+  },
+  async 'hidden roles: a tie is voted again from scratch'() {
+    const g = await begin({ vote: 'pointing', missing: 3 }), { L, P } = g;
+    must(await L.$('.play .card .go[disabled]'), 'expected to wait'); await L.click('text=Show roles'); await seat(L, 5); await go(L); await go(L); await L.click('text=Hide roles');
+    for (let i = 0; i < 40 && !/^Day \d/.test(await L.textContent('.play .card h2')); i++) { await answer(g); await go(L); await L.waitForTimeout(60); }
+    const live = alive(view(P[1])).filter(i => i !== 3), [a, b] = live, vote = async (i, x) => { await until('a ballot', () => view(P[i])?.ask && view(P[i]).ask.sent === null); await P[i].click(`.turn .names button:has-text("${NAMES[x]}")`); await P[i].click('.send .go'); await until('the vote', () => view(P[i])?.ask?.sent); };
+    await L.click('text=Open voting'); await go(L); await L.waitForSelector('text=Nobody has voted yet.');
+    await vote(a, b); await seat(L, a); await go(L); await L.waitForSelector('text=It’s a tie'); must(!(await L.$('.count')), 'old taps were kept after a tie');
+    await P[a].waitForSelector('text=It’s a tie, so vote again.'); await vote(a, b); await go(L);
+    const t = await L.evaluate(() => JSON.parse(localStorage.getItem('mk-game')).actions.at(-1)); must(JSON.stringify(t) === JSON.stringify({ t: 'point', tally: { [`p${b}`]: 1 } }), `counted ${JSON.stringify(t)}`); await clean(g);
+  },
   async 'no phones'() {
     const L = await open(s.browser, s.url, LAPTOP, setupFor({ on: false })); await L.click('nav >> text=Rules'); await L.click('button.go:has-text("Begin night one")');
     for (let i = 0; i < 120 && await phase(L) !== 'The end'; i++) {

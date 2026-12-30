@@ -6,7 +6,7 @@ import { WIRE, type FromHost, type Name, type ToHost } from '../wire';
 import { load, save } from './store';
 
 /** What this device remembers about its room, so a refresh loses nothing. */
-export interface RoomSave { secret: string; code: string; claims: Record<string, string>; seen: string[]; play: PhoneState }
+export interface RoomSave { secret: string; code: string; claims: Record<string, string>; seen: string[]; play: PhoneState; /** Closed on purpose, so a refresh doesn't open it again. */ closed?: boolean }
 /** The players and game to show on phones. Nobody's card is sent before `dealt`. */
 export interface Shown { config: Config; actions: Action[]; dealt: boolean; started: boolean }
 export interface RoomState {
@@ -80,6 +80,7 @@ export function makeRoom(dial: Dial, disk: Disk) {
   const call = () => {
     if (!kept) return;
     hang();
+    keep({ closed: false });
     set({ on: true, link: 'connecting', error: '' });
     line = dial({
       open: () => { up = true; hello(); },
@@ -94,9 +95,10 @@ export function makeRoom(dial: Dial, disk: Disk) {
     /** Opens the room, or reopens the last one so phones can come straight back. */
     open(code: string) { fresh = !kept; kept = kept ? { ...kept, code } : { secret: randomHex(32), code, claims: {}, seen: [], play: state.play }; disk.save(KEY, kept); call(); },
     /** Goes back to a room after a refresh. */
-    resume() { if (kept && !line && state.link !== 'replaced') call(); },
+    resume() { if (kept && !kept.closed && !line && state.link !== 'replaced') call(); },
     takeOver() { if (kept) call(); },
-    close() { line?.send({ t: 'close' }); hang(); kept = null; disk.save(KEY, null); set({ on: false, link: 'off', error: '', room: '', claims: {}, online: [], seen: [], asking: [] }); },
+    /** The link and names are kept, so a room closed by mistake can come straight back. */
+    close() { line?.send({ t: 'close' }); hang(); keep({ closed: true }); set({ link: 'off', error: '', room: '', online: [], asking: [] }); },
     free(id: string) { line?.send({ t: 'free', id }); },
     answer(ask: string, ok: boolean) { line?.send({ t: 'let', ask, ok }); set({ asking: state.asking.filter(a => a.ask !== ask) }); },
     /** Clears the last game's choices before a new deal. */

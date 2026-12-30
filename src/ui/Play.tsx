@@ -15,6 +15,7 @@ import { useStored, type Layout } from './store';
 import { room, useRoom } from './room';
 import { PhoneBar, PhonesDialog } from './PhoneBar';
 import { status, suggest, table } from '../engine/phone';
+import { countVotes, tapVote, type Overrides } from './votes';
 
 export type Kept = 'saving' | 'saved' | 'later' | 'shared' | 'failed';
 interface Props { /** The game's actions, when players have phones. */ phones: Action[] | null; kept: Kept; onWatch: () => void; game: Game; moves: number; layout: Layout; act: (a: Action) => string | null; undo: () => void; quit: () => void }
@@ -31,18 +32,18 @@ export function Play({ phones, kept, onWatch, game: now, moves, layout, act, und
   const [ownHeal, setHeal] = useState(false);
   const [ownHealAt, setHealAt] = useState(0);
   const [ownCounts, setCounts] = useState<Record<string, number>>({});
-  const [msg, setMsg] = useState<{ text: string; force?: Action } | null>(null);
+  const [msg, setMsg] = useState<{ text: string; force?: Action; /** Gives nothing away, so it may show while roles are hidden. */ safe?: boolean } | null>(null), [over, setOver] = useState<Overrides>({});
   const [open, setOpen] = useState<'players' | 'book' | 'quit' | 'phones' | null>(null);
   const [cover, setCover] = useState(false);
   const [snd, setSnd] = useState(soundOn());
   // Stays on through a refresh, so reloading the page never shows roles by surprise.
   const [hide, setHide] = useStored<boolean | null>('mk-hide', () => null), masked = !!hide && g.phase !== 'over';
   const quiet = !!ph && masked, offer = !mine && !paused ? sug?.action ?? null : null, votes = sug?.action?.t === 'vote' ? sug.action.yes : null;
-  const merged = votes ? g.players.map(p => p.id).filter(id => votes.includes(id) !== own.includes(id)) : own;
+  const merged = votes ? countVotes(g.players.map(p => p.id), votes, over) : own;
   const tallied = { ...ownCounts };
   if (sug?.action?.t === 'point') for (const [id, n] of Object.entries(sug.action.tally)) tallied[id] = (tallied[id] ?? 0) + n;
   // With roles hidden, players may be looking, so nothing that came from a phone is drawn.
-  const picked = quiet ? own : votes ? merged : offer?.t === 'pick' ? offer.ids : offer?.t === 'witch' ? (offer.poison ? [offer.poison] : []) : offer?.t === 'hunter' ? (offer.id ? [offer.id] : []) : own;
+  const picked = votes ? quiet ? Object.keys(over).filter(id => over[id]) : merged : quiet ? own : offer?.t === 'pick' ? offer.ids : offer?.t === 'witch' ? (offer.poison ? [offer.poison] : []) : offer?.t === 'hunter' ? (offer.id ? [offer.id] : []) : own;
   const counts = quiet ? ownCounts : tallied;
   const [joy, setJoy] = useState<{ ids: string[]; at: number } | null>(null);
   useEffect(() => { if (!joy) return; const t = setTimeout(() => setJoy(null), 2800); return () => clearTimeout(t); }, [joy]);
@@ -55,7 +56,7 @@ export function Play({ phones, kept, onWatch, game: now, moves, layout, act, und
 
   // Every action starts the next step with a clean slate.
   const seen = useRef(moves);
-  if (seen.current !== moves) { seen.current = moves; setPicked([]); setMine(false); setHeal(false); setHealAt(0); setCounts({}); setMsg(null); }
+  if (seen.current !== moves) { seen.current = moves; setPicked([]); setOver({}); setMine(false); setHeal(false); setHealAt(0); setCounts({}); setMsg(null); }
   useEffect(() => { card.current?.focus({ preventScroll: true }); }, [moves]);
   useEffect(() => {
     let lock: WakeLockSentinel | undefined, dead = false;
@@ -80,10 +81,12 @@ export function Play({ phones, kept, onWatch, game: now, moves, layout, act, und
   const go = (a: Action) => {
     const was = g.phase, cheer = cheering(g, a), before = ph;
     // The pause and the new game reach the phones together. An open vote ends with whatever the narrator does next.
-    if (ph) room.setPlay(p => ({ ...p, paused: !!s, voting: false }), true);
+    if (ph) room.setPlay(p => ({ ...p, paused: !!s, voting: false, tie: false }), true);
     const why = act(a);
-    if (why && before) room.setPlay(p => (a.t === 'point' ? { ...before, choices: {}, round: p.round + 1 } : before));
-    if (why) { const f = { ...a, force: true } as Action; setMsg({ text: why, force: a.t === 'pick' || a.t === 'witch' || a.t === 'hunter' || a.t === 'accuse' ? f : undefined }); return; }
+    const tie = a.t === 'point' && /tie/.test(why ?? '');
+    // After a tie everyone votes again, including anyone the narrator tapped for.
+    if (why && before) { room.setPlay(p => (tie ? { ...before, tie, choices: {}, round: p.round + 1 } : before)); if (tie) setCounts({}); }
+    if (why) { const f = { ...a, force: true } as Action; setMsg({ text: why, force: a.t === 'pick' || a.t === 'witch' || a.t === 'hunter' || a.t === 'accuse' ? f : undefined, safe: a.t === 'point' }); return; }
     if (cheer.length) setJoy({ ids: cheer, at: moves + 1 });
     if (a.t === 'sleep' || (a.t === 'continue' && was === 'dusk' && !g.result)) sound('howl');
     else if (a.t === 'continue' && g.result) sound('cheer');
@@ -101,16 +104,20 @@ export function Play({ phones, kept, onWatch, game: now, moves, layout, act, und
     return part ? accuseBlocked(g, id, part, { by: picked[0], target: picked[1] }) : null;
   };
 
+  /** A fix can end a vote, so phones stop asking. */
+  const fix = (a: Action) => { const before = ph; if (ph) room.setPlay(p => ({ ...p, voting: false }), true); const why = act(a); if (why && before) room.setPlay(() => before); return why; };
   const move = () => { room.setPlay(p => ({ ...p, paused: false })); if (now.phase !== 'night') sound('rooster'); };
   const back = () => { setJoy(null); if (ph) room.setPlay(p => ({ ...p, paused: false, voting: false, choices: {}, round: p.round + 1 }), true); undo(); };
   const choosing = !paused && (!!hunter || s?.kind === 'pick' || s?.kind === 'identify' || (s?.kind === 'witch' && !g.poisonUsed) || (g.phase === 'day' && !(ph && g.accused && !ph.voting)));
   const tap = (id: string) => {
     if (!choosing || g.phase === 'over') return;
-    if (votes && g.accused) { const why = reason(id); setMsg(why ? { text: why } : null); if (!why) setPicked(own.includes(id) ? own.filter(x => x !== id) : [...own, id]); return; }
-    takeOver();
-    if (picked.includes(id)) { setMsg(null); return setPicked(g.phase === 'day' && !g.accused ? picked.slice(0, picked.indexOf(id)) : picked.filter(x => x !== id)); }
+    if (votes && g.accused) { const why = reason(id); setMsg(why ? { text: why } : null); if (!why) setOver(tapVote(over, votes, id, quiet)); return; }
+    // While hidden, taking back a stray tap brings back the phone's choice.
+    if (quiet && mine && own.length === 1 && own[0] === id && !ownHeal) { setMine(false); setMsg(null); return setPicked([]); }
+    if (picked.includes(id)) { takeOver(); setMsg(null); return setPicked(g.phase === 'day' && !g.accused ? picked.slice(0, picked.indexOf(id)) : picked.filter(x => x !== id)); }
     const why = reason(id);
     if (why) return setMsg({ text: why, force: s?.kind === 'pick' && range(g).max === 1 ? { t: 'pick', ids: [id], force: true } : undefined });
+    takeOver();
     setMsg(null);
     if (g.phase === 'day' && o.vote === 'pointing') return setCounts({ ...ownCounts, [id]: (ownCounts[id] ?? 0) + 1 });
     if (g.phase === 'day' && !g.accused) return part && setPicked([...picked, id]);
@@ -134,7 +141,7 @@ export function Play({ phones, kept, onWatch, game: now, moves, layout, act, und
   }));
 
   // ---------- The card ----------
-  const openVote = () => room.setPlay(p => ({ ...p, voting: true, choices: {}, round: p.round + 1 }));
+  const openVote = () => room.setPlay(p => ({ ...p, voting: true, tie: false, choices: {}, round: p.round + 1 }));
   const nm = (id: string) => byId(g, id).name;
   let body: ReactNode;
   if (g.phase === 'over' && g.result) body = <Ending g={g} kept={kept} onWatch={onWatch} onNew={() => setOpen('quit')} />;
@@ -143,7 +150,7 @@ export function Play({ phones, kept, onWatch, game: now, moves, layout, act, und
     const full = s.kind === 'identify' || s.kind === 'pick' ? picked.length >= Math.max(min, 1) && picked.length <= max : true, ready = full || !!offer || (quiet && every);
     const text = picked.map(nm).join(' and ');
     // While hidden, the button never changes, because that would show who has just chosen.
-    const fire = () => (offer ? go(offer) : quiet && !full ? setMsg({ text: 'Someone still has to choose.' }) : quiet && !mine && s.kind === 'witch' && sug?.state === 'waiting' ? setMsg({ text: 'Someone still has to choose.' }) : go(s.kind === 'identify' ? { t: 'identify', ids: picked } : s.kind === 'pick' ? { t: 'pick', ids: picked } : s.kind === 'witch' ? { t: 'witch', heal: heal ? doomed[healAt] : undefined, poison: picked[0] } : { t: 'next' }));
+    const fire = () => (offer ? go(offer) : quiet && !full ? setMsg({ text: 'Someone still has to choose.', safe: true }) : quiet && !mine && s.kind === 'witch' && sug?.state === 'waiting' ? setMsg({ text: 'Someone still has to choose.', safe: true }) : go(s.kind === 'identify' ? { t: 'identify', ids: picked } : s.kind === 'pick' ? { t: 'pick', ids: picked } : s.kind === 'witch' ? { t: 'witch', heal: heal ? doomed[healAt] : undefined, poison: picked[0] } : { t: 'next' }));
     body = paused ? <>
       <h2>{c.title}</h2>
       {every ? <><Say>{c.then}</Say><p className="note">Give everyone a moment to read, then go on.</p></> : <><p className="note">Give them a moment to read their phone. Then say:</p><Say>{c.then}</Say></>}
@@ -160,9 +167,10 @@ export function Play({ phones, kept, onWatch, game: now, moves, layout, act, und
       {quiet && ph.night === 'closed' && s.role === 'seer' && !!g.config.deck.apprentice && g.night > 1 && g.config.options.reveal !== 'role' && <p className="note">The Apprentice may be the Seer now. Press Show roles to check who to wake.</p>}
       {wolves && <Clock timer={timer} total={o.wolfTime} done="Time’s up. You may call off the hunt." />}
       {s.kind === 'fake' && !masked && <span className="wait" key={moves} aria-hidden="true"><i /></span>}
-      {msg && <Broken msg={masked ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
+      {msg && <Broken msg={masked && !msg.safe ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
       <div className="btns">
         {s.kind === 'pick' && min === 0 && !picked.length && !offer && !quiet && <button type="button" onClick={() => go({ t: 'pick', ids: [] })}>{s.role === 'pack' ? 'No victim' : 'Not tonight'}</button>}
+        {ph && mine && !quiet && sug?.action && <button type="button" onClick={() => { setMine(false); setPicked([]); setHeal(false); }}>Use the phone’s choice</button>}
         <button type="button" className="go" disabled={!ready} onClick={fire}>{quiet ? 'Confirm' : offer && !picked.length && s.kind === 'pick' ? 'Confirm nobody' : s.kind === 'pick' || s.kind === 'identify' ? (picked.length ? (masked ? 'Confirm' : `Confirm ${text}`) : max > 1 ? `Choose ${max} players` : 'Choose a player') : s.kind === 'witch' && !heal && !picked[0] ? 'No potion tonight' : g.at === g.steps.length - 1 ? 'Finish the night' : 'Next'}</button>
       </div>
       {c.then && !ph && <p className="then">Then say: “{c.then}”</p>}
@@ -173,7 +181,7 @@ export function Play({ phones, kept, onWatch, game: now, moves, layout, act, und
     <Say>{nm(hunter)}, you may take one player with you. {ph ? 'Choose on your phone.' : 'Point now.'}</Say>
     <p className="note">{picked[0] ? `${nm(picked[0])} will be shot.` : ph ? 'Their choice will appear here. You can also tap for them. No discussion allowed.' : 'Tap the Hunter’s target. No discussion allowed.'}</p>
     {ph && sug && <p className="status" role="status">{status(sug, 'closed', quiet, nm)}{offer?.t === 'hunter' && !offer.id && !quiet ? ' They hold fire.' : ''}</p>}
-    {msg && <Broken msg={masked ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
+    {msg && <Broken msg={masked && !msg.safe ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
     <div className="btns"><button type="button" onClick={() => go({ t: 'hunter' })}>Hold fire</button><button type="button" className="go" disabled={!picked[0] && !(quiet && offer)} onClick={() => go(quiet && offer ? offer : { t: 'hunter', id: picked[0] })}>{quiet && offer ? 'Confirm' : picked[0] ? `Shoot ${nm(picked[0])}` : 'Choose a target'}</button></div>
   </>;
   else if (g.phase === 'dawn' || g.phase === 'dusk') {
@@ -198,7 +206,7 @@ export function Play({ phones, kept, onWatch, game: now, moves, layout, act, und
       {ph && <p className="status" role="status">{done}</p>}
       {!quiet && <div className="votes"><strong>{r.votes}</strong><span>to execute. Needs {r.needed} of {r.total}.</span></div>}
       <p className="note">{ph ? 'No vote means spare. Tap anyone without a phone who votes to execute.' : 'Tap everyone with a hand up. No hand means spare.'}{mayor && !masked ? ` ${mayor.name} is the Mayor and counts twice.` : ''}</p>
-      {msg && <Broken msg={masked ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
+      {msg && <Broken msg={masked && !msg.safe ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
       <div className="btns"><button type="button" className="go" onClick={() => go({ t: 'vote', yes: votes ? merged : picked })}>{quiet ? 'Close the vote' : r.votes >= r.needed ? `Execute ${t}` : `Spare ${t}`}</button></div></>}
     </>;
   } else {
@@ -210,13 +218,13 @@ export function Play({ phones, kept, onWatch, game: now, moves, layout, act, und
       {point && ph ? ph.voting && <><Say>Vote on your phone.</Say><p className="status" role="status">{`${sug!.done} of ${sug!.of} phones have voted.`}</p><p className="note">Tap the choice of anyone without a phone.{quiet ? '' : ` ${total} of ${max} counted.`}</p></>
         : point ? <><Say>One, two, three, point!</Say><p className="note">Tap a player once for every finger pointing at them. {total} of {max} counted.{!masked && voters(g).some(p => p.role === 'mayor') ? ' Count the Mayor’s finger twice.' : ''}</p></>
         : <ol className="accuse">{[['', 'Tap whoever is accusing'], ['accuses', 'tap the accused'], ['seconded by', 'tap who agrees']].map(([l, ask], i) => <li key={ask} className={picked.length === i ? 'now' : ''}>{l && <span>{l}</span>}<strong>{picked[i] ? nm(picked[i]) : picked.length === i ? ask : '…'}</strong></li>)}</ol>}
-      {msg && <Broken msg={masked ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
+      {msg && <Broken msg={masked && !msg.safe ? { text: 'That isn’t allowed. Show roles to see why.' } : msg} go={go} />}
       <div className="btns">
         {!picked.length && !total && !ph?.voting && <button type="button" onClick={() => go({ t: 'sleep' })}>Nobody today, night falls</button>}
-        {point && !!total && !ph && <button type="button" onClick={() => setCounts({})}>Recount</button>}
+        {point && !!total && (!ph || !!Object.keys(ownCounts).length) && <button type="button" onClick={() => setCounts({})}>{ph ? 'Clear my taps' : 'Recount'}</button>}
         {point && ph?.voting && <button type="button" onClick={() => { setCounts({}); room.setPlay(p => ({ ...p, voting: false, choices: {}, round: p.round + 1 })); }}>Cancel the vote</button>}
         {point && ph && !ph.voting ? <button type="button" className="go" onClick={openVote}>Open voting</button>
-          : point ? <button type="button" className="go" disabled={!total && !quiet} onClick={() => { if (Object.keys(tallied).length) go({ t: 'point', tally: tallied }); else setMsg({ text: 'Nobody has voted yet.' }); }}>{quiet ? 'Close the vote' : 'Execute the top choice'}</button>
+          : point ? <button type="button" className="go" disabled={!total && !quiet} onClick={() => { if (Object.keys(tallied).length) go({ t: 'point', tally: tallied }); else setMsg({ text: 'Nobody has voted yet.', safe: true }); }}>{quiet ? 'Close the vote' : 'Execute the top choice'}</button>
           : <button type="button" className="go" disabled={picked.length < 3} onClick={() => go({ t: 'accuse', by: picked[0], target: picked[1], second: picked[2] })}>Begin the trial</button>}
       </div>
     </>;
@@ -244,7 +252,7 @@ export function Play({ phones, kept, onWatch, game: now, moves, layout, act, und
         <Stage seats={views} night={dark} layout={layout} onTap={choosing ? tap : undefined} />
         <div className="card" ref={card} tabIndex={-1}>{body}</div>
       </main>
-      {open === 'players' && <Players g={g} act={act} onClose={() => setOpen(null)} />}
+      {open === 'players' && <Players g={g} act={fix} onClose={() => setOpen(null)} />}
       {open === 'phones' && ph && <PhonesDialog names={g.players} canSwitch={g.phase !== 'night' || paused} onClose={() => setOpen(null)} />}
       {open === 'book' && <RoleBook onClose={() => setOpen(null)} />}
       {open === 'quit' && <Dialog title="Start a new game?" onClose={() => setOpen(null)}><p>{g.phase === 'over' && kept !== 'saving' && kept !== 'failed' ? 'This game is saved in Past games.' : 'This game will be cleared and won’t be saved.'} Your players, roles and rules are kept.</p><div className="btns"><button type="button" onClick={() => setOpen(null)}>Keep playing</button><button type="button" className="go" onClick={quit}>New game</button></div></Dialog>}

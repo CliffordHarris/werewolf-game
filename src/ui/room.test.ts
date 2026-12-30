@@ -85,6 +85,15 @@ describe('the narrator’s side of the room', () => {
     expect(r.get().asking).toEqual([]); expect(last('let')).toEqual({ t: 'let', ask: 'x', ok: true });
   });
 
+  it('can be reopened after closing, with the same link and names', () => {
+    const r = started(), { secret } = sent[0] as any; r.close();
+    expect(last('close')).toBeTruthy(); expect(r.get()).toMatchObject({ link: 'off', on: true });
+    sent = []; const again = make(); again.publish({ config, actions: atSeer, dealt: true, started: true }); again.resume();
+    expect(sent).toEqual([]); // closed on purpose, so a refresh doesn't reopen it
+    again.takeOver(); on.open();
+    expect(sent[0]).toMatchObject({ t: 'open', secret, claims: { p0: print('a'), p1: print('b') } });
+  });
+
   it('explains a wrong passcode and forgets it', () => {
     const r = make(); r.publish({ config, actions: [], dealt: false, started: false }); r.open('nope'); on.open(); hear({ t: 'error', why: 'That isn’t the narrator passcode.' });
     expect(r.get()).toMatchObject({ on: false, link: 'off', error: 'That isn’t the narrator passcode.' });

@@ -244,6 +244,17 @@ describe('voting', () => {
     expect(see(c2, [...a2, s.action!], 'p4', ph).line).toContain('Voted to execute: Ana.');
   });
 
+  it('puts a dying Hunter before an open accusation', () => {
+    const c2 = cfg(['hunter', 'werewolf', ...V, ...V]), a2: Action[] = [...day(c2), { t: 'accuse', target: 'p1', by: 'p2', second: 'p4' }, { t: 'fix', id: 'p0', op: 'kill' }];
+    const ph = send(c2, a2, closed, 'p0', ['p3']);
+    expect(suggest(table(c2, a2, ph), ph, ids(c2)).action).toEqual({ t: 'hunter', id: 'p3' });
+  });
+
+  it('tells phones why they are voting again after a tie', () => {
+    const c2 = cfg(['mayor', 'werewolf', ...V], { vote: 'pointing' }), a2 = day(c2);
+    expect(ask(c2, a2, 'p2', { ...open, tie: true })!.small).toBe('It’s a tie, so vote again. Who should the village execute?');
+  });
+
   it('leaves out anyone who is away', () => {
     const c2 = cfg(['hag', 'werewolf', ...V]), a2: Action[] = [...day(c2, [], { hag: ['p3'] }), { t: 'accuse', target: 'p1', by: 'p2', second: 'p4' }];
     expect(ask(c2, a2, 'p3', open)).toBeNull();
