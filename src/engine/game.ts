@@ -109,6 +109,16 @@ export function seerActor(g: Game): Player | undefined {
   return alive(g, 'apprentice');
 }
 
+/** Whether a player has their eyes open during this step. */
+export function awake(g: Game, p: Player, s: Step | undefined): boolean {
+  if (g.phase !== 'night') return p.id !== g.exiled;
+  if (!s || s.kind === 'fake' || s.kind === 'note') return false;
+  if (s.role === 'pack' || (s.kind === 'identify' && (s.role === 'cub' || s.role === 'lonewolf'))) return isWolf(p) && p.id !== g.tonight.turned;
+  if (s.role === 'lovers') return g.lovers.includes(p.id);
+  if (s.role === 'seer') return seerActor(g)?.id === p.id;
+  return p.role === s.role;
+}
+
 // ---------- Night order ----------
 
 const missing = (g: Game, r: RoleId) => deckOf(g, r) - g.players.filter(p => p.role === r).length;

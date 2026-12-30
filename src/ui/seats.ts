@@ -1,16 +1,8 @@
 import { ROLES } from '../engine/roles';
-import { byId, isWolf, seerActor, type Game, type Player, type Step } from '../engine/game';
+import { awake, byId, type Game, type Player, type Step } from '../engine/game';
 import type { Mark, SeatView } from './Stage';
 
-/** Whether a player has their eyes open during this step. */
-export function awake(g: Game, p: Player, s: Step | undefined): boolean {
-  if (g.phase !== 'night') return p.id !== g.exiled;
-  if (!s || s.kind === 'fake' || s.kind === 'note') return false;
-  if (s.role === 'pack' || (s.kind === 'identify' && (s.role === 'cub' || s.role === 'lonewolf'))) return isWolf(p) && p.id !== g.tonight.turned;
-  if (s.role === 'lovers') return g.lovers.includes(p.id);
-  if (s.role === 'seer') return seerActor(g)?.id === p.id;
-  return p.role === s.role;
-}
+export { awake };
 
 /** Whose turn it is: whoever is awake at night, or by day the accused or the Hunter taking a shot. */
 export const isUp = (g: Game, p: Player, s: Step | undefined): boolean =>

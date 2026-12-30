@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ROLES, type RoleId } from '../engine/roles';
+import { ROLES } from '../engine/roles';
+import { sideOf } from '../engine/phone';
 import { Character } from './Stage';
 import { Dialog } from './Dialog';
 import type { Saved } from './store';
 
 /** A dealt game that players are still being shown. Saved, so a refresh can't change anyone's role. */
 export interface Deal { saved: Saved; seen: string[] }
-const SIDE = { village: 'You’re on the village’s side', wolves: 'You’re on the werewolves’ side', other: 'You’re out for yourself' } as const;
-const ownWin: Partial<Record<RoleId, string>> = { cursed: 'You start on the village’s side' };
 
 const HOLD = 1000; // the fill in style.css takes the same time
 
@@ -34,7 +33,7 @@ export function Reveal({ deal: { saved, seen }, onSeen, onStart, onCancel }: { d
         <p id="how" hidden>Hold for 1 second to show this player’s role.</p>
         <button type="button" className={left ? '' : 'go'} onClick={onStart}>{left ? `Begin now (${left} ${left === 1 ? 'hasn’t' : 'haven’t'} seen their role)` : 'Begin night one'}</button>
       </section></main>
-      <div aria-live="assertive">{up && r && <div className="unveil"><section className="card secret"><Character role={up.role!} /><div><strong>{up.name}, you are {r.max > 1 ? 'a' : 'the'}</strong><h2>{r.name}</h2><strong>{ownWin[up.role!] ?? SIDE[r.team]}</strong><p>{r.ability}</p><small>Let go to hide</small></div></section></div>}</div>
+      <div aria-live="assertive">{up && r && <div className="unveil"><section className="card secret"><Character role={up.role!} /><div><strong>{up.name}, you are {r.max > 1 ? 'a' : 'the'}</strong><h2>{r.name}</h2><strong>{sideOf(up.role!)}</strong><p>{r.ability}</p><small>Let go to hide</small></div></section></div>}</div>
       {ask && <Dialog title="Throw away this deal?" onClose={() => setAsk(false)}><p>Some players have already seen their role. Next time, everyone gets a new one.</p><div className="btns"><button type="button" onClick={() => setAsk(false)}>Keep this deal</button><button type="button" className="go" onClick={onCancel}>Throw it away</button></div></Dialog>}
     </div>
   );
