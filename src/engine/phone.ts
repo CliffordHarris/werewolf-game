@@ -1,6 +1,6 @@
 import { ROLES, type RoleId } from './roles';
 import { ENDING, announce } from './script';
-import { answer, apply, awake, byId, forcedVote, isWolf, nameOf, newGame, play, step, voters, type Action, type Config, type Game } from './game';
+import { accuseBlocked, answer, apply, awake, blocked, byId, dying, forcedVote, isWolf, living, nameOf, newGame, play, range, shotBlocked, step, voters, type Action, type Config, type Game, type StepRole } from './game';
 
 /**
  * What each player's phone may show, worked out on the narrator's device. The room passes a player their own view and
@@ -64,33 +64,162 @@ function finding(g: Game, target: string): string | null {
   return `Night ${g.night}: ${a.yes ? 'there is a' : 'no'} werewolf among ${list(trio.map(p => p.name))}.`;
 }
 
-/** Everything this player has privately learned so far. */
-export function notes(t: Table, id: string): string[] {
-  const g = newGame(t.config), found: string[] = [];
-  let love = '', pack = '', masons = '', wolves = '', seer = '';
-  const reach = () => {
-    const s = step(g), me = byId(g, id);
-    if (!s || !me.alive || !awake(g, me, s)) return;
-    const others = (ok: (p: Game['players'][number]) => boolean) => list(g.players.filter(p => p.id !== id && ok(p)).map(p => p.name));
-    if (s.role === 'lovers') love = `You and ${others(p => g.lovers.includes(p.id))} are in love.`;
-    if (s.role === 'mason') masons = others(p => p.role === 'mason');
-    if (s.role === 'minion') wolves = others(isWolf);
-    if (s.role === 'pack') pack = others(p => isWolf(p) && p.id !== g.tonight.turned) || '-';
-    if (s.role === 'seer' && me.role === 'apprentice') seer = 'You are the Seer now.';
-  };
+/** What a player is shown just by being called. Empty when this step isn't theirs, or tells them nothing. */
+function told(g: Game, id: string): string {
+  const s = step(g), me = byId(g, id);
+  if (!s || !me.alive || !awake(g, me, s)) return '';
+  const others = (ok: (p: Game['players'][number]) => boolean) => list(g.players.filter(p => p.id !== id && ok(p)).map(p => p.name));
+  switch (s.role) {
+    case 'lovers': return `You and ${others(p => g.lovers.includes(p.id))} are in love.`;
+    case 'mason': { const m = others(p => p.role === 'mason'); return m ? `Fellow Masons: ${m}.` : 'You are the only Mason.'; }
+    case 'minion': return `The werewolves: ${others(isWolf)}.`;
+    case 'pack': { const m = others(p => isWolf(p) && p.id !== g.tonight.turned); return m ? `Your pack: ${m}.` : 'You are the only werewolf.'; }
+    case 'cursed': return me.turned ? 'You are a werewolf now.' : 'You are still a villager.';
+    case 'seer': return me.role === 'apprentice' ? 'You are the Seer now.' : '';
+    default: return '';
+  }
+}
+
+type Learned = { by: Partial<Record<StepRole, string>>; found: string[] };
+const learned = new WeakMap<Table, Record<string, Learned>>();
+/** Replays the game once, noting what each player was told along the way. */
+function lessons(t: Table): Record<string, Learned> {
+  const known = learned.get(t);
+  if (known) return known;
+  const g = newGame(t.config), out: Record<string, Learned> = Object.fromEntries(g.players.map(p => [p.id, { by: {}, found: [] }]));
+  const reach = () => { const s = step(g); if (s && s.role !== 'cursed') for (const p of g.players) { const x = told(g, p.id); if (x) out[p.id].by[s.role] = x; } };
   reach();
   t.actions.forEach((a, i) => {
-    const s = step(g), me = byId(g, id);
-    if (a.t === 'pick' && a.ids[0] && s && me.alive && awake(g, me, s)) { const f = finding(g, a.ids[0]); if (f) found.push(f); }
+    const s = step(g), f = a.t === 'pick' && a.ids[0] && s ? finding(g, a.ids[0]) : null;
+    if (f) for (const p of g.players) if (p.alive && awake(g, p, s)) out[p.id].found.push(f);
     apply(g, a);
     // While paused, the next role hasn't been called yet.
     if (i < t.actions.length - 1 || t.seen === t.now) reach();
   });
-  const me = byId(t.seen, id), cult = me.role === 'cultleader' ? list(t.now.cult.filter(x => x !== id).map(x => nameOf(t.now, x))) : '';
-  return [
-    knowsTurned(t.seen, id) && 'You are a werewolf now.', love, masons && `Fellow Masons: ${masons}.`,
-    pack && (pack === '-' ? 'You are the only werewolf.' : `Your pack: ${pack}.`), wolves && `The werewolves: ${wolves}.`, cult && `Your cult: ${cult}.`, seer, ...found,
-  ].filter((x): x is string => !!x);
+  learned.set(t, out);
+  return out;
+}
+
+/** Everything this player has privately learned so far. */
+export function notes(t: Table, id: string): string[] {
+  const { by, found } = lessons(t)[id], cult = byId(t.seen, id).role === 'cultleader' ? list(t.now.cult.filter(x => x !== id).map(x => nameOf(t.now, x))) : '';
+  return [knowsTurned(t.seen, id) && 'You are a werewolf now.', by.lovers, by.mason, by.pack, by.minion, cult && `Your cult: ${cult}.`, by.seer, ...found].filter((x): x is string => !!x);
+}
+
+// ---------- Turns ----------
+
+export const turnKey = (t: Table, ph: PhoneState) => `${t.actions.length}.${ph.round}`;
+const current = (t: Table, ph: PhoneState, id: string) => { const c = ph.choices[id]; return c?.turn === turnKey(t, ph) ? c : undefined; };
+const SUSPECT = 'Who do you suspect?', LOCKED = 'That isn’t open to you. Check your card.';
+const QUESTION: Partial<Record<StepRole, string>> = {
+  cupid: 'Who will fall in love?', bodyguard: 'Who will you protect?', pack: 'Who is your victim?', seer: 'Who do you want to check?', sorceress: 'Who might be the Seer?',
+  pi: 'Who do you want to investigate? The answer covers their neighbors too.', spellcaster: 'Who will be silent tomorrow?', hag: 'Who must leave tomorrow?', cultleader: 'Who joins your cult?',
+};
+const HEADING = ['', 'Choose a player', 'Choose two players'];
+
+/** Why this player can't be chosen, in words that are safe for whoever is choosing. */
+function reasons(g: Game, why: (id: string) => string | null): Record<string, string> {
+  return Object.fromEntries(living(g).flatMap(p => { const w = why(p.id); return w ? [[p.id, w]] : []; }));
+}
+
+/** The question on this player's phone, or null when they have nothing to do. */
+function asking(t: Table, ph: PhoneState, id: string): Ask | null {
+  const g = t.now, me = byId(g, id), s = step(g), sent = current(t, ph, id), every = ph.night === 'everyone';
+  if (ph.paused) return null;
+  const base: Ask = {
+    turn: turnKey(t, ph), kind: 'pick', decoy: false, heading: HEADING[1], small: '', from: living(g).map(p => p.id), blocked: {}, grey: true,
+    min: 1, max: 1, bonus: null, groups: {}, pass: null, sent: sent ? sent.ids ?? [] : null,
+  };
+  if (g.hunters.length) return g.hunters[0] === id ? { ...base, small: 'You are dying. Who will you take with you?', blocked: reasons(g, x => shotBlocked(g, x)), min: 0, pass: 'Hold fire' } : null;
+  if (g.phase === 'day') {
+    if (!ph.voting || !voters(g).includes(me)) return null;
+    if (g.accused) {
+      const f = forcedVote(me);
+      return { ...base, kind: 'vote', heading: `Execute ${nameOf(g, g.accused.target)}?`, from: [g.accused.target], blocked: f === null ? {} : { [f ? 'no' : 'yes']: LOCKED }, min: 0 };
+    }
+    return g.config.options.vote === 'pointing' ? { ...base, small: 'Who should the village execute?', blocked: reasons(g, x => (x === id ? 'Choose someone else.' : accuseBlocked(g, x, 'target'))), min: 0, pass: 'Nobody' } : null;
+  }
+  if (!s || s.kind === 'note' || !me.alive) return null;
+
+  const mine = awake(g, me, s), pack = s.role === 'pack', info = told(g, id);
+  // The pack's and the Witch's turns look the same every night, so a dead Cub or Witch can't be noticed.
+  const heading = s.role === 'cupid' ? HEADING[2] : HEADING[1], width = s.role === 'cupid' || s.role === 'witch' || pack ? 2 : 1;
+  const shared: Ask = every ? { ...base, heading, grey: false, pass: 'Nobody' } : { ...base, heading };
+  const wide = width === 2 && s.role !== 'cupid' ? ' Choose one or two.' : '';
+  if (!mine || (s.kind !== 'pick' && s.kind !== 'witch')) return every ? { ...shared, decoy: true, small: `${mine && info ? `${info} ` : ''}${SUSPECT}${wide}`, min: 0, max: width } : null;
+
+  if (s.kind === 'witch') {
+    const doomed = dying(g), names = list(doomed.map(x => nameOf(g, x))), from = base.from;
+    const small = [
+      doomed.length ? `Dying tonight: ${names}.` : 'Nobody is dying tonight.',
+      doomed.length && !g.healUsed ? `Tap ${doomed.length > 1 ? 'one of them' : 'them'} to heal${g.poisonUsed ? '.' : ', or someone else to poison.'}` : g.poisonUsed ? 'You have nothing to use.' : 'You may poison someone.',
+    ].join(' ');
+    return {
+      ...shared, small, min: 0, max: 2, pass: every ? 'Nobody' : 'No potion', groups: Object.fromEntries(from.map(x => [x, doomed.includes(x) ? 'heal' : 'poison'])),
+      blocked: reasons(g, x => (doomed.includes(x) ? (g.healUsed ? `${nameOf(g, x)} is already dying.` : null) : g.poisonUsed ? 'The deadly potion is used up.' : null)),
+    };
+  }
+  const { min, max } = range(g);
+  if (pack) {
+    const mates = living(g).filter(p => p.id !== id && awake(g, p, s)), cub = living(g).find(p => p.role === 'cub');
+    const said = mates.map(p => { const c = current(t, ph, p.id); return `${p.name} ${c ? `chose ${list((c.ids ?? []).map(x => nameOf(g, x))) || 'nobody'}` : 'hasn’t chosen'}`; });
+    const small = `${QUESTION.pack}${max > 1 ? ' You may take two tonight.' : ''} ${said.length ? `Your pack: ${said.join(', ')}.` : info}`;
+    return { ...shared, small, min, max, pass: every ? 'Nobody' : 'No victim', bonus: cub ? { id: cub.id, extra: 2 } : null, blocked: reasons(g, x => (blocked(g, x) ? `${nameOf(g, x)} is in your pack.` : null)) };
+  }
+  return { ...shared, small: `${info ? `${info} ` : ''}${QUESTION[s.role]}`, min, max, pass: every ? 'Nobody' : min ? null : 'Not tonight', blocked: reasons(g, x => blocked(g, x)) };
+}
+
+/** Players with a real question, or something to be told, right now. */
+export function actors(t: Table, ph: PhoneState): string[] {
+  const g = t.now, s = step(g);
+  if (ph.paused) return [];
+  if (s && s.kind !== 'fake' && s.kind !== 'note') return living(g).filter(p => awake(g, p, s)).map(p => p.id);
+  return g.players.filter(p => asking(t, ph, p.id)?.decoy === false).map(p => p.id);
+}
+
+/** Records a player's answer. Null when it's late or breaks a rule. */
+export function accept(t: Table, ph: PhoneState, id: string, c: Choice): PhoneState | null {
+  const q = t.config.seats.some(s => s.id === id) ? asking(t, ph, id) : null;
+  if (!q || c.turn !== q.turn) return null;
+  const keep = (ids: string[] | null): PhoneState => ({ ...ph, choices: { ...ph.choices, [id]: { turn: q.turn, ids } } });
+  if (q.decoy) return keep(null);
+  const ids = c.ids;
+  if (!ids || new Set(ids).size !== ids.length || !ids.every(x => q.from.includes(x) && !q.blocked[x])) return null;
+  if (q.kind === 'vote' && q.blocked[ids.length ? 'yes' : 'no']) return null;
+  const groups = ids.flatMap(x => q.groups[x] ?? []);
+  if (ids.length < q.min || ids.length > q.max + (q.bonus && ids.includes(q.bonus.id) ? q.bonus.extra : 0) || new Set(groups).size !== groups.length) return null;
+  return keep(ids);
+}
+
+/** What the phones are asking the narrator to do. Nothing happens until the narrator confirms it. */
+export interface Suggestion { state: 'none' | 'waiting' | 'split' | 'ready'; action: Action | null; picks: { id: string; ids: string[] }[]; done: number; of: number }
+export function suggest(t: Table, ph: PhoneState, joined: string[]): Suggestion {
+  const g = t.now, s = step(g), asked = joined.filter(id => asking(t, ph, id)), real = asked.filter(id => !asking(t, ph, id)!.decoy);
+  const picks = real.flatMap(id => { const c = current(t, ph, id); return c?.ids ? [{ id, ids: c.ids }] : []; });
+  const count = { picks, done: asked.filter(id => current(t, ph, id)).length, of: asked.length };
+  const ready = (action: Action): Suggestion => ({ state: 'ready', action, ...count }), wait = (state: Suggestion['state']): Suggestion => ({ state, action: null, ...count });
+  if (!real.length) return wait('none');
+  if (g.accused) { const yes = new Set(picks.filter(p => p.ids.length).map(p => p.id)); return ready({ t: 'vote', yes: voters(g).map(p => p.id).filter(id => yes.has(id)) }); }
+  if (!picks.length) return wait('waiting');
+  const ids = picks[0].ids;
+  if (g.hunters.length) return ready({ t: 'hunter', id: ids[0] });
+  if (g.phase === 'day') {
+    const tally: Record<string, number> = {};
+    for (const p of picks) for (const x of p.ids) tally[x] = (tally[x] ?? 0) + (byId(g, p.id).role === 'mayor' ? 2 : 1);
+    return Object.keys(tally).length ? ready({ t: 'point', tally }) : wait('waiting');
+  }
+  if (s?.kind === 'witch') { const doomed = dying(g); return ready({ t: 'witch', heal: ids.find(x => doomed.includes(x)), poison: ids.find(x => !doomed.includes(x)) }); }
+  if (picks.length < real.length) return wait('waiting');
+  const same = (x: string[]) => [...x].sort().join() === [...ids].sort().join();
+  return picks.every(p => same(p.ids)) ? ready({ t: 'pick', ids }) : wait('split');
+}
+
+/** What a player reads during the pause after a turn. When everyone taps, everyone has something to read. */
+function reading(t: Table, ph: PhoneState, id: string): string | null {
+  const a = t.actions.at(-1), s = step(t.seen), me = byId(t.seen, id);
+  if (!ph.paused || !s || !me.alive) return null;
+  const mine = a?.t === 'pick' && a.ids[0] && awake(t.seen, me, s) ? finding(t.seen, a.ids[0]) : null;
+  return mine ?? (ph.night === 'everyone' ? 'Nothing new tonight. Keep watching the others.' : null);
 }
 
 function people(g: Game): Person[] {
@@ -126,12 +255,15 @@ export function view(t: Table, ph: PhoneState, id: string, started = true): Phon
   const base: PhoneView = {
     me: id, scene: 'dealt', title: 'Your card is ready', line: 'Hold the button below to see it. Keep it to yourself.',
     card: { role, turned, side: sideOf(role, turned), ability: ROLES[role].ability, notes: started ? notes(t, id) : [] },
-    people: everyone, ask: null, read: null, won: null,
+    people: everyone, ask: started ? asking(t, ph, id) : null, read: started ? reading(t, ph, id) : null, won: null,
   };
   if (!started) return base;
   const out = 'You’re out of the game. Keep what you know to yourself.';
   switch (g.phase) {
-    case 'night': return { ...base, scene: 'night', title: `Night ${g.night}`, line: !mine.alive ? out : ph.night === 'closed' ? 'Close your eyes until you’re called.' : 'Keep your eyes on your own phone.' };
+    case 'night': {
+      const info = !base.ask && !ph.paused && ph.night === 'closed' ? told(g, id) : '';
+      return { ...base, scene: 'night', title: `Night ${g.night}`, line: !mine.alive ? out : info || (ph.night === 'closed' ? 'Close your eyes until you’re called.' : 'Keep your eyes on your own phone.') };
+    }
     case 'dawn': return { ...base, scene: 'dawn', title: 'Dawn', line: 'Listen to the narrator.' };
     case 'day': {
       const last = outcome(t, ph), line = g.accused ? `${nameOf(g, g.accused.target)} stands accused.` : last || 'Talk it over. Who do you trust?';
