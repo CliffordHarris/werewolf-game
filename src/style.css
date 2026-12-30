@@ -171,3 +171,5 @@ button.seat.up::after{bottom:-5%;height:22%;border-radius:50%;background:#fff3b0
 .joined li{display:flex;align-items:center;gap:10px;min-height:66px;padding:8px 12px;border:3px solid #cfc4de;border-radius:16px}.joined .in{border-color:var(--ink);background:#c9f3d5}
 .joined i{flex:none;width:24px;height:24px;border:3px solid var(--ink);border-radius:50%}.joined span{flex:1}.joined strong,.joined small{display:block;overflow-wrap:anywhere}.joined button{padding:4px 12px;min-height:44px;font-size:15px}
 .phonebar{position:relative;z-index:260;display:grid;gap:8px;width:min(720px,100% - 32px);margin:6px auto}.phonebar .note{border:3px solid var(--ink)}
+.tag u{display:inline-block;width:9px;height:14px;margin-right:5px;vertical-align:-2px;border:2px solid var(--ink);border-radius:3px;background:#cfc4de}.tag u.ok{background:#26b85f}
+.status{font-weight:700}

@@ -85,3 +85,27 @@ export const ENDING = {
   cult: { title: 'The cult wins', text: 'Everyone still standing answers to the Cult Leader.' },
   none: { title: 'Nobody wins', text: 'The village stands empty.' },
 };
+
+// ---------- With player phones ----------
+
+type Style = 'closed' | 'everyone';
+/** What to read aloud when players choose on their phones, so nobody points or raises a thumb. */
+export function phoneScript(g: Game, s: Step, style: Style): Script {
+  const base = script(g, s), every = style === 'everyone', plain = s.role === 'pack' ? 'Werewolves' : s.role === 'lovers' ? 'Lovers' : s.role === 'mason' ? 'Masons' : ROLES[s.role].name;
+  if (s.kind === 'note') return base;
+  const seer = s.role === 'seer' ? seerActor(g) : undefined;
+  const note = s.kind === 'fake' ? base.note
+    : s.role === 'lovers' ? `Lovers: ${list(g.lovers.map(i => byId(g, i).name)) || 'nobody'}.`
+    : s.role === 'mason' ? `Masons: ${who(g, p => p.role === 'mason')}.`
+    : s.role === 'pack' ? `The pack: ${who(g, isWolf)}.${s.kind === 'show' ? ' Nobody is eaten on the first night.' : s.why === 'sick' ? ' They are sick from eating the Diseased. Let them choose, but nobody will be eaten.' : g.doubleNight === g.night ? ' The Wolf Cub died, so they choose two victims tonight.' : ''}`
+    : s.role === 'minion' ? `The Minion sees: ${who(g, isWolf)}.`
+    : s.role === 'cursed' ? `${holder(g, 'cursed')?.name ?? 'The Cursed'} is ${holder(g, 'cursed')?.turned ? 'now a werewolf' : 'still a villager'}.`
+    : seer?.role === 'apprentice' ? `${seer.name} is the Apprentice and is now the Seer.${every ? '' : ` Touch ${seer.name} on the shoulder.`}` : '';
+  // Nobody knows they are in love until they look, so everyone looks.
+  const say = s.role === 'lovers' ? (every ? 'Everyone, check your phone. Two of you are in love.' : 'Everyone, open your eyes and look only at your own phone. Two of you are in love.')
+    : every ? `${plain}, it’s your turn. Everyone, choose on your phones.` : `${plain}, open your eyes and look at your phone${plain.endsWith('s') ? 's' : ''}.`;
+  const then = every ? 'Everyone, hold to read your phone.' : s.role === 'lovers' ? 'Everyone, close your eyes.' : `${plain}, close your eyes.`;
+  return { title: plain, say, then, note };
+}
+export const phoneNightfall = (g: Game, style: Style) => (style === 'closed' ? nightfall(g) : nightfall(g).replace('Everyone, close your eyes.', 'Everyone, eyes on your own phone.'));
+export const phoneSunrise = (g: Game, style: Style) => (style === 'closed' ? sunrise(g) : sunrise(g).replace('Everyone, open your eyes.', 'Everyone, look up.'));

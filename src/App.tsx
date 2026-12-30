@@ -52,7 +52,7 @@ export function App() {
   return <>
     {link ? <Shared token={link} onClose={home(() => { clear(); setLink(undefined); })} />
       : watching && record ? <Replay record={record} onClose={home(() => setWatching(false))} />
-      : game && saved ? <Play game={game} moves={saved.actions.length} layout={saved.layout} act={act} undo={back} quit={home(quit)} kept={kept} onWatch={() => setWatching(true)} />
+      : game && saved ? <Play phones={saved.phones ? saved.actions : null} game={game} moves={saved.actions.length} layout={saved.layout} act={act} undo={back} quit={home(quit)} kept={kept} onWatch={() => setWatching(true)} />
       : past ? <History onClose={home(() => { clear(); setPast(false); })} />
       : <Setup deal={deal} setDeal={setDeal} onHistory={home(() => setPast(true))} onStart={s => { start(s); sound('howl'); window.scrollTo(0, 0); }} />}
   </>;

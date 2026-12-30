@@ -55,6 +55,15 @@ describe('the narrator’s side of the room', () => {
     expect(last('views').views.p0.read).toBe('Night 1: B is a werewolf.');
   });
 
+  it('sends nothing halfway through a step that changes both the game and the pause', () => {
+    const r = started(); sent = [];
+    r.setPlay(p => ({ ...p, paused: true }), true); // the narrator confirms: the pause comes first…
+    expect(sent).toEqual([]);
+    r.publish({ config, actions: [...atSeer, { t: 'pick', ids: ['p1'] }], dealt: true, started: true }); // …then the game
+    expect(sent.map(m => m.t)).toEqual(['views']);
+    expect(last('views').views.p0.read).toBe('Night 1: B is a werewolf.');
+  });
+
   it('resends everything when the connection comes back', () => {
     started(); sent = []; on.state('lost'); on.state('open'); on.open(); hear({ t: 'opened', room: 'a'.repeat(32) });
     expect(sent.map(m => m.t)).toEqual(['open', 'views']);

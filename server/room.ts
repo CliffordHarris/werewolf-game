@@ -13,7 +13,7 @@ export function sameSite(origin: string | null | undefined, host: string | null 
 }
 
 const MIN = 60_000, NO_HOST = 15 * MIN, IDLE = 60 * MIN, WAIT = 2 * MIN;
-const MAX_ROOMS = 10, MAX_PHONES = 40, MAX_WAITING = 200, MAX_HOST = 512_000, MAX_PHONE = 4_000, TRIES = 10, BURST = 20, BURST_MS = 10_000;
+const MAX_ROOMS = 10, MAX_PHONES = 40, MAX_WAITING = 200, MAX_HOST = 512_000, MAX_PHONE = 4_000, TRIES = 10, BURST = 100, BURST_MS = 10_000;
 const HEX64 = /^[a-f0-9]{64}$/, ROOM = /^[a-f0-9]{32}$/, TOKEN = /^[a-f0-9]{32,64}$/, ID = /^[\w-]{1,40}$/, COLOR = /^#[0-9a-f]{6}$/i;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 

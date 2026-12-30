@@ -1,18 +1,12 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { encode } from 'uqr';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { Deal } from './Reveal';
+import { Code, playLink } from './PhoneBar';
 import { room, useRoom } from './room';
 import { load } from './store';
 
-/** Made here rather than by an outside service, so the room's address stays private. */
-function Code({ text }: { text: string }) {
-  const { size, path } = useMemo(() => { const { data } = encode(text, { ecc: 'M', border: 0 }); return { size: data.length, path: data.flatMap((row, y) => row.flatMap((on, x) => (on ? `M${x} ${y}h1v1h-1z` : []))).join('') }; }, [text]);
-  return <svg className="qr" viewBox={`-4 -4 ${size + 8} ${size + 8}`} role="img" aria-label="QR code for players to scan" shapeRendering="crispEdges"><rect x="-4" y="-4" width={size + 8} height={size + 8} fill="#fff" /><path d={path} fill="#1a1022" /></svg>;
-}
-
 export function Lobby({ deal, onDeal, onBack }: { deal: Deal; onDeal: () => void; onBack: () => void }) {
   const r = useRoom(), [code, setCode] = useState(''), [copied, setCopied] = useState(''), seats = deal.saved.config.seats;
-  const missing = seats.filter(s => !r.claims[s.id]).map(s => s.name), everyone = deal.phones === 'everyone', link = `${location.origin}/#play=${r.room}`, ready = r.link === 'open' && !!r.room;
+  const missing = seats.filter(s => !r.claims[s.id]).map(s => s.name), everyone = deal.phones === 'everyone', link = playLink(r.room), ready = r.link === 'open' && !!r.room;
   // Someone already in the group as narrator has given the passcode once.
   useEffect(() => { if (room.get().on) return room.resume(); const g = load<{ code: string; narrator?: boolean }>('mk-group'); if (g?.narrator) room.open(g.code); }, []);
   const submit = (e: FormEvent) => { e.preventDefault(); if (code.trim()) room.open(code.trim()); };

@@ -214,6 +214,14 @@ export function suggest(t: Table, ph: PhoneState, joined: string[]): Suggestion 
   return picks.every(p => same(p.ids)) ? ready({ t: 'pick', ids }) : wait('split');
 }
 
+/** How the choice is going. With roles hidden it never says who, or whether the called player is the one still choosing. */
+export function status(s: Suggestion, style: NightStyle, hidden: boolean, name: (id: string) => string): string {
+  const how = s.state === 'ready' ? 'The choice is in.' : s.state === 'waiting' ? 'Waiting for a choice.' : s.state === 'split'
+    ? hidden ? 'The pack hasn’t agreed yet.' : `The pack hasn’t agreed: ${s.picks.map(p => `${name(p.id)} chose ${list(p.ids.map(name)) || 'nobody'}`).join(', ')}.` : '';
+  if (style === 'closed') return how;
+  return `${s.done} of ${s.of} done.${how && !hidden ? ` ${how}` : ''}`;
+}
+
 /** What a player reads during the pause after a turn. When everyone taps, everyone has something to read. */
 function reading(t: Table, ph: PhoneState, id: string): string | null {
   const a = t.actions.at(-1), s = step(t.seen), me = byId(t.seen, id);
@@ -262,7 +270,7 @@ export function view(t: Table, ph: PhoneState, id: string, started = true): Phon
   switch (g.phase) {
     case 'night': {
       const info = !base.ask && !ph.paused && ph.night === 'closed' ? told(g, id) : '';
-      return { ...base, scene: 'night', title: `Night ${g.night}`, line: !mine.alive ? out : info || (ph.night === 'closed' ? 'Close your eyes until you’re called.' : 'Keep your eyes on your own phone.') };
+      return { ...base, scene: 'night', title: `Night ${g.night}`, line: !mine.alive ? out : info || (ph.night === 'closed' && !ph.paused && step(g)?.role === 'lovers' ? 'You are not in love. Close your eyes.' : ph.night === 'closed' ? 'Close your eyes until you’re called.' : 'Keep your eyes on your own phone.') };
     }
     case 'dawn': return { ...base, scene: 'dawn', title: 'Dawn', line: 'Listen to the narrator.' };
     case 'day': {

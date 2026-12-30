@@ -186,7 +186,9 @@ describe('limits', () => {
     host();
     for (const bad of ['{', '[]', 'null', '{"t":"join"}', '{"t":"fly"}', JSON.stringify({ t: 'join', wire: WIRE, room: '../x', token: token(1) }), JSON.stringify({ t: 'join', wire: WIRE, room: ROOM, token: 'short' })]) { const p = dial(); p.say(bad); expect(p.shut, bad).toBe(true); }
     const big = phone(1); big.say(JSON.stringify({ t: 'claim', id: 'x'.repeat(5000) })); expect(big.shut).toBe(true);
-    const fast = phone(2); for (let i = 0; i < 25; i++) fast.say({ t: 'seen' }); expect(fast.shut).toBe(true);
+    const fast = phone(2); for (let i = 0; i < 80; i++) fast.say({ t: 'seen' });
+    expect(fast.shut, 'someone changing their mind quickly isn’t a flood').toBe(false);
+    for (let i = 0; i < 40; i++) fast.say({ t: 'seen' }); expect(fast.shut).toBe(true);
     const odd = phone(3); odd.say({ t: 'claim', id: 'a' }); odd.say(JSON.stringify({ t: 'choice', choice: { turn: '1', ids: [{}] } })); expect(odd.shut).toBe(true);
     const h = host({ secret: 'd'.repeat(64) }); h.say(`{"t":"views","views":{"a":"${'x'.repeat(530_000)}"}}`); expect(h.shut).toBe(true);
     const proto = host({ secret: 'e'.repeat(64) }); proto.say('{"t":"free","id":"__proto__"}'); expect(proto.shut).toBe(false);

@@ -101,7 +101,8 @@ export function makeRoom(dial: Dial, disk: Disk) {
     answer(ask: string, ok: boolean) { line?.send({ t: 'let', ask, ok }); set({ asking: state.asking.filter(a => a.ask !== ask) }); },
     /** Clears the last game's choices before a new deal. */
     reset(night: NightStyle) { const play = freshPhones(night); keep({ play, seen: [] }); set({ play, seen: [] }); },
-    setPlay(f: (p: PhoneState) => PhoneState) { const play = f(state.play); if (play === state.play) return; keep({ play }); set({ play }); views(); },
+    /** `quiet` holds the new views back until the game itself changes, so phones never see half a step. */
+    setPlay(f: (p: PhoneState) => PhoneState, quiet = false) { const play = f(state.play); if (play === state.play) return; keep({ play }); set({ play }); if (!quiet) views(); },
     publish(s: Shown | null) {
       // Between games the last players stay listed, so phones keep their names.
       if (!s && !shown) return;

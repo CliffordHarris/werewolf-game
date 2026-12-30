@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_OPTIONS, byId, play, range, step, type Action, type Config, type Options } from './game';
 import { ROLES, ROLE_IDS, type RoleId } from './roles';
-import { accept, actors, freshPhones, suggest, table, turnKey, view, type Ask, type NightStyle, type PhoneState, type PhoneView } from './phone';
+import { phoneNightfall, phoneScript, phoneSunrise } from './script';
+import { accept, actors, freshPhones, status, suggest, table, turnKey, view, type Ask, type NightStyle, type PhoneState, type PhoneView, type Suggestion } from './phone';
 
 const NAMES = 'Ana Ben Cy Dee Eli Fay Gus Hal Ivy Jo Kit Lou Mia Ned Ola Pam Quin Ray Sue Tom'.split(' ');
 const cfg = (roles: RoleId[], o: Partial<Options> = {}): Config => ({
@@ -329,5 +330,49 @@ describe('secrecy', () => {
       const [x, y] = [next('p0', role), next('p2', role)];
       expect({ ...x, turn: '', from: [] }).toEqual({ ...y, turn: '', from: [] });
     }
+  });
+});
+
+describe('the narrator’s screen with phones', () => {
+  it('never asks players to point, or anyone to close their eyes when everyone taps', () => {
+    const roles = ROLE_IDS.filter(r => r !== 'villager'), c = cfg([...roles.slice(0, 14), 'werewolf', ...V], { firstNightKill: true }), rest = cfg([...roles.slice(14), ...V], { reveal: 'none' });
+    let steps = 0;
+    for (const k of [c, rest]) for (const reached of [[] as Action[], [...day(k), { t: 'sleep' } as Action]]) {
+      const a = [...reached];
+      for (let g = play(k, a); g.phase === 'night'; g = play(k, a)) {
+        const s = step(g)!; steps++;
+        for (const style of STYLES) {
+          const x = phoneScript(g, s, style), aloud = `${x.say} ${x.then ?? ''}`;
+          expect(`${aloud} ${x.note}`).not.toMatch(/\b(point|tap|raise|thumb)/i);
+          if (style === 'everyone') expect(aloud).not.toMatch(/(open|close) your eyes/i);
+        }
+        a.push(s.kind === 'pick' ? { t: 'pick', ids: [], force: true } : s.kind === 'witch' ? { t: 'witch' } : { t: 'next' });
+      }
+    }
+    expect(steps).toBeGreaterThan(25);
+  });
+
+  it('uses the agreed lines', () => {
+    const c = cfg(['seer', 'werewolf', ...V]), g = play(c, at(c, 'seer')), s = step(g)!;
+    expect(phoneScript(g, s, 'closed')).toMatchObject({ say: 'Seer, open your eyes and look at your phone.', then: 'Seer, close your eyes.' });
+    expect(phoneScript(g, s, 'everyone')).toMatchObject({ say: 'Seer, it’s your turn. Everyone, choose on your phones.', then: 'Everyone, hold to read your phone.' });
+    expect(phoneNightfall(g, 'everyone')).toMatch(/Everyone, eyes on your own phone\.$/); expect(phoneSunrise(g, 'everyone')).toMatch(/Everyone, look up\.$/);
+    expect(phoneNightfall(g, 'closed')).toMatch(/close your eyes\.$/);
+  });
+
+  it('says how the choice is going, without names or hints while roles are hidden', () => {
+    const name = (id: string) => ({ a: 'Ana', b: 'Ben', c: 'Cy' })[id]!, sug = (state: Suggestion['state'], done = 1, of = 2): Suggestion => ({ state, action: state === 'ready' ? { t: 'pick', ids: ['c'] } : null, picks: state === 'split' ? [{ id: 'a', ids: ['c'] }, { id: 'b', ids: [] }] : [], done, of });
+    expect(status(sug('waiting'), 'closed', false, name)).toBe('Waiting for a choice.');
+    expect(status(sug('ready'), 'closed', true, name)).toBe('The choice is in.');
+    expect(status(sug('split'), 'closed', false, name)).toBe('The pack hasn’t agreed: Ana chose Cy, Ben chose nobody.');
+    expect(status(sug('split'), 'closed', true, name)).toBe('The pack hasn’t agreed yet.');
+    expect(status(sug('ready', 7, 9), 'everyone', false, name)).toBe('7 of 9 done. The choice is in.');
+    for (const st of ['none', 'waiting', 'split', 'ready'] as const) expect(status(sug(st, 7, 9), 'everyone', true, name)).toBe('7 of 9 done.');
+  });
+
+  it('tells everyone else they are not in love', () => {
+    const c = cfg(['cupid', 'werewolf', ...V]), a = at(c, 'lovers', { cupid: ['p2', 'p3'] });
+    expect(see(c, a, 'p2').line).toBe('You and Dee are in love.');
+    expect(see(c, a, 'p4').line).toBe('You are not in love. Close your eyes.');
   });
 });
