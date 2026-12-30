@@ -11,6 +11,9 @@ const digest = (s: string) => createHash('sha256').update(s).digest();
 const mapAll = <T, U>(list: T[], f: (x: T) => Promise<U>) => Promise.all(list.map(f));
 
 export interface Codes { group?: string; narrator?: string }
+const is = (given: string, code: string) => timingSafeEqual(digest(given), digest(code));
+/** A missing, short or shared narrator passcode lets nobody in, rather than everyone. */
+export const isNarrator = (given: string, { group, narrator }: Codes) => !!narrator && narrator.length >= MIN_PASSCODE && narrator !== group && is(given, narrator);
 
 /**
  * The group's shared history. The group passcode reads and adds games. The narrator passcode also deletes and restores them.
@@ -33,10 +36,8 @@ export async function handle(req: Request, store: Store, { group, narrator }: Co
   if (!group || group.length < MIN_PASSCODE) return no(503, `Online history isn’t set up yet. The site needs a passcode of at least ${MIN_PASSCODE} characters.`);
   let given = '';
   try { given = decodeURIComponent((req.headers.get('authorization') ?? '').replace(/^Bearer /, '')); } catch { /* counts as wrong */ }
-  const is = (code: string) => timingSafeEqual(digest(given), digest(code));
-  // A missing, short or shared narrator passcode turns deleting off, rather than on for everyone.
-  const mayDelete = !!narrator && narrator.length >= MIN_PASSCODE && narrator !== group && is(narrator);
-  if (!mayDelete && !is(group)) return no(401, 'That passcode isn’t right.');
+  const mayDelete = isNarrator(given, { group, narrator });
+  if (!mayDelete && !is(given, group)) return no(401, 'That passcode isn’t right.');
 
   if (id === undefined && req.method === 'GET') {
     const ids = url.searchParams.get('ids')?.split(',');
